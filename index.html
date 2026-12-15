@@ -168,16 +168,16 @@
 
     <div class="add-panel" id="addPanel">
       <div style="font-weight:700;margin-bottom:4px">Añadir cuenta nueva</div>
-      <div class="small" style="margin-bottom:12px">Pon el Login ID y la empresa, tilda la fase y personaliza el goal. Con eso se genera la configuración del EA: al ponerla en ese MT5, la cuenta se detecta sola en su primer envío y aparece en la tabla. El Login ID solo sirve para identificarla: <b>nunca escribas aquí tu contraseña</b>, la página no la necesita.</div>
+      <div class="small" style="margin-bottom:12px">Completa las opciones en el mismo orden que en el MT5 y descarga el archivo <b>.set</b>. En el EA pulsa <b>Cargar</b>, elige ese archivo y Aceptar: la cuenta se detecta sola en su primer envío. El token solo se usa para generar el archivo en tu navegador, no se guarda en la página.</div>
       <div class="add-grid">
-        <div><label for="newLogin">Login ID</label>
-          <input id="newLogin" type="text" inputmode="numeric" placeholder="Ej: 12345678"></div>
-        <div><label for="newCompany">Empresa</label>
-          <input id="newCompany" type="text" placeholder="Ej: nombre de la prop firm"></div>
-        <div><label for="newLabel">Nombre de la cuenta (opcional)</label>
-          <input id="newLabel" type="text" placeholder="Se crea solo si lo dejas vacío"></div>
+        <div><label for="newApiUrl">URL de ingesta</label>
+          <input id="newApiUrl" type="text" value="https://mt5-tracker.luna-tracker.workers.dev/ingest"></div>
+        <div><label for="newApiToken">Token secreto (el mismo del Worker). No lo compartas.</label>
+          <input id="newApiToken" type="password" autocomplete="off" placeholder="Pega tu token secreto"></div>
+        <div><label for="newLabel">Nombre visible en la página, ej: "Fondeada 10k"</label>
+          <input id="newLabel" type="text" placeholder="Ej: demo 1"></div>
       </div>
-      <label style="margin-top:14px">Fase de la cuenta</label>
+      <label style="margin-top:14px">Fase: Demo, Evaluación Fase 1, Evaluación Fase 2, Funded o Personal</label>
       <div class="phase-row" id="phaseRow">
         <label><input type="radio" name="phase" value="Demo"> Demo</label>
         <label><input type="radio" name="phase" value="Evaluación Fase 1"> Evaluación Fase 1</label>
@@ -186,15 +186,19 @@
         <label><input type="radio" name="phase" value="Personal"> Personal</label>
       </div>
       <div class="add-grid" style="margin-top:12px">
-        <div><label for="newSize">Tamaño de la cuenta ($)</label>
+        <div><label for="newCompany">Empresa (prop firm o broker)</label>
+          <input id="newCompany" type="text" placeholder="Ej: NYS"></div>
+        <div><label for="newSize">Tamaño inicial de la cuenta (para el goal)</label>
           <input id="newSize" type="number" min="0" step="any" value="10000"></div>
-        <div><label for="newGoal">Goal para pasar la fase (% de ganancia)</label>
+        <div><label for="newGoal">Goal de ganancia en % para pasar la fase (0 = sin goal)</label>
           <input id="newGoal" type="number" min="0" step="any" value="6"></div>
+        <div><label for="newInterval">Cada cuánto envía (mínimo 10)</label>
+          <input id="newInterval" type="number" min="10" step="1" value="30"></div>
         <div><label>Meta en dinero</label>
           <div id="goalPreview" style="font-weight:700;padding:9px 0">—</div></div>
       </div>
       <div class="add-out" id="addOut"></div>
-      <button class="btn" id="copyAddBtn" type="button" style="margin-top:10px">Copiar valores para el EA</button>
+      <button class="btn" id="downloadSetBtn" type="button" style="margin-top:10px">Descargar archivo .set</button>
     </div>
 
     <div class="del-row">
@@ -514,49 +518,75 @@ document.getElementById("delBtn").onclick = async () => {
 /* ---------- Añadir cuenta (demo / fondeo + empresa) ---------- */
 const addPanel = document.getElementById("addPanel");
 const PHASE_GOALS = { "Demo":0, "Evaluación Fase 1":8, "Evaluación Fase 2":5, "Funded":6, "Personal":0 };
-function updateAddOut(){
-  const login = document.getElementById("newLogin").value.trim();
+function addValues(){
   const company = document.getElementById("newCompany").value.trim();
   const phase = document.querySelector('input[name="phase"]:checked').value;
-  const size = Number(document.getElementById("newSize").value || 0);
-  const goal = Number(document.getElementById("newGoal").value || 0);
   const label = document.getElementById("newLabel").value.trim()
-    || [company, phase, login ? "···"+login.slice(-4) : ""].filter(Boolean).join(" ")
-    || "Mi cuenta";
-  const target = size * (1 + goal/100);
-  document.getElementById("goalPreview").textContent = (size && goal)
-    ? `${fmt(target,"USD")}  (+${fmt(target-size,"USD")})` : "Sin goal";
+    || [company, phase].filter(Boolean).join(" ") || "Mi cuenta";
+  return {
+    ApiUrl: document.getElementById("newApiUrl").value.trim(),
+    ApiToken: document.getElementById("newApiToken").value.trim(),
+    AccountLabel: label,
+    AccountType: phase,
+    CompanyName: company,
+    AccountSize: Number(document.getElementById("newSize").value || 0),
+    GoalPercent: Number(document.getElementById("newGoal").value || 0),
+    IntervalSeconds: Math.max(10, Number(document.getElementById("newInterval").value || 30))
+  };
+}
+function setFileText(v, maskToken){
+  return [
+    "ApiUrl=" + v.ApiUrl,
+    "ApiToken=" + (maskToken ? (v.ApiToken ? "••••••••" : "(pega tu token secreto)") : v.ApiToken),
+    "AccountLabel=" + v.AccountLabel,
+    "AccountType=" + v.AccountType,
+    "CompanyName=" + v.CompanyName,
+    "AccountSize=" + v.AccountSize.toFixed(1),
+    "GoalPercent=" + v.GoalPercent.toFixed(1),
+    "IntervalSeconds=" + v.IntervalSeconds
+  ].join("\r\n") + "\r\n";
+}
+function updateAddOut(){
+  const v = addValues();
+  const target = v.AccountSize * (1 + v.GoalPercent/100);
+  document.getElementById("goalPreview").textContent = (v.AccountSize && v.GoalPercent)
+    ? `${fmt(target,"USD")}  (+${fmt(target-v.AccountSize,"USD")})` : "Sin goal";
   document.getElementById("addOut").textContent =
-`En el EA LunaTrackerSender del MT5 de esta cuenta pon:
-AccountLabel = ${label}
-AccountType  = ${phase}
-CompanyName  = ${company || "(nombre de la empresa)"}
-AccountSize  = ${size || 10000}
-GoalPercent  = ${goal}
-ApiUrl       = https://mt5-tracker.luna-tracker.workers.dev/ingest
-ApiToken     = (tu token secreto, el mismo del Worker)
-
-Al primer envio, la cuenta se detecta sola y aparece en la tabla
-con su fase, su empresa y la barra de progreso hacia el goal.`;
+    "Archivo .set que se va a descargar:\n" + setFileText(v, true);
 }
 document.getElementById("addAccountBtn").onclick = () => {
   addPanel.classList.toggle("open");
   updateAddOut();
 };
-["newLogin","newLabel","newCompany","newSize","newGoal"].forEach(id =>
+["newApiUrl","newApiToken","newLabel","newCompany","newSize","newGoal","newInterval"].forEach(id =>
   document.getElementById(id).addEventListener("input", updateAddOut));
 document.querySelectorAll('input[name="phase"]').forEach(radio => {
   radio.addEventListener("change", () => {
-    // Goal tipico de cada fase, editable: Fase 1 = 8%, Fase 2 = 5%.
     document.getElementById("newGoal").value = PHASE_GOALS[radio.value] ?? 0;
     updateAddOut();
   });
 });
-document.getElementById("copyAddBtn").onclick = async e => {
-  try { await navigator.clipboard.writeText(document.getElementById("addOut").textContent);
-        e.currentTarget.textContent = "✓ Copiado"; }
-  catch { e.currentTarget.textContent = "Copiar valores para el EA"; }
-  setTimeout(()=> e.currentTarget.textContent = "Copiar valores para el EA", 1500);
+document.getElementById("downloadSetBtn").onclick = e => {
+  const v = addValues();
+  if(!v.ApiToken){
+    document.getElementById("newApiToken").focus();
+    e.currentTarget.textContent = "Primero pega tu token secreto";
+    setTimeout(()=> e.currentTarget.textContent = "Descargar archivo .set", 2000);
+    return;
+  }
+  // MT5 guarda los .set en UTF-16LE con BOM, igual que el demo_1.set de Luna.
+  const text = setFileText(v, false);
+  const bytes = new Uint8Array(2 + text.length*2);
+  bytes[0]=0xFF; bytes[1]=0xFE;
+  for(let i=0;i<text.length;i++){ const c=text.charCodeAt(i); bytes[2+i*2]=c&0xFF; bytes[3+i*2]=c>>8; }
+  const name = v.AccountLabel.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"") || "cuenta";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
+  a.download = name + ".set";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 5000);
+  e.currentTarget.textContent = "✓ Descargado " + name + ".set";
+  setTimeout(()=> e.currentTarget.textContent = "Descargar archivo .set", 2000);
 };
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
