@@ -73,6 +73,9 @@
   .goal-bar{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:110px;margin-top:5px}
   .goal-fill{height:100%;background:#7c3aed;border-radius:999px}
   .goal-fill.done{background:#16a34a}
+  .goal-fill.dd{background:#f59e0b}
+  .goal-fill.dd-over{background:#dc2626}
+  .warn{color:#d97706}
   @media(max-width:820px){.add-grid{grid-template-columns:1fr}}
   body.hide-values .value, body.hide-values .badge, body.hide-values td.num, body.hide-values canvas{filter:blur(9px)}
   /* Dark mode */
@@ -192,6 +195,10 @@
           <input id="newSize" type="number" min="0" step="any" value="10000"></div>
         <div><label for="newGoal">Goal de ganancia en % para pasar la fase (0 = sin goal)</label>
           <input id="newGoal" type="number" min="0" step="any" value="6"></div>
+        <div><label for="newDailyDD">Límite de drawdown diario en % (0 = sin límite)</label>
+          <input id="newDailyDD" type="number" min="0" step="any" value="5"></div>
+        <div><label for="newMaxDD">Límite de drawdown máximo en % (0 = sin límite)</label>
+          <input id="newMaxDD" type="number" min="0" step="any" value="10"></div>
         <div><label for="newInterval">Cada cuánto envía (mínimo 10)</label>
           <input id="newInterval" type="number" min="10" step="1" value="30"></div>
         <div><label>Meta en dinero</label>
@@ -453,6 +460,37 @@ const goalCell = x => {
     <div class="goal-bar"><div class="goal-fill ${pct>=100?"done":""}" style="width:${Math.max(0,Math.min(100,pct))}%"></div></div>
     <div class="small">${pct>=100 ? "✓ Goal alcanzado" : pct.toFixed(1)+"% · faltan "+fmt(falta,cur)}</div>`;
 };
+const ddCell = (amount, pct, limitPct, base, cur) => {
+  amount = Math.max(0, Number(amount || 0)); pct = Math.max(0, Number(pct || 0));
+  limitPct = Number(limitPct || 0);
+  const limitAmt = limitPct && base ? base * limitPct / 100 : 0;
+  const used = limitPct ? Math.min(100, 100 * pct / limitPct) : 0;
+  const cls = limitPct && pct >= limitPct ? "down" : (limitPct && pct >= limitPct * 0.7 ? "warn" : "");
+  return `<div class="${cls}" style="font-weight:700">-${fmt(amount,cur)} <span class="small">(-${pct.toFixed(2)}%)</span></div>`
+    + (limitPct
+      ? `<div class="goal-bar"><div class="goal-fill ${pct>=limitPct?"dd-over":"dd"}" style="width:${used}%"></div></div>
+         <div class="small">límite ${limitPct}% · quedan ${fmt(Math.max(0,limitAmt-amount),cur)}</div>`
+      : `<div class="small">sin límite</div>`);
+};
+const dailyDDCell = x => {
+  const cur = x.currency || "USD", size = Number(x.account_size || 0);
+  if (x.day_dd_amount != null)
+    return ddCell(x.day_dd_amount, x.day_dd_percent,
+      x.dd_daily_limit_percent != null ? x.dd_daily_limit_percent : 5,
+      x.day_start_equity || size, cur);
+  const base = size || (Number(x.balance||0) - Number(x.closed_today||0));
+  const amount = Math.max(0, -(Number(x.closed_today||0) + Number(x.profit||0)));
+  return ddCell(amount, base ? 100*amount/base : 0, 5, base, cur);
+};
+const maxDDCell = x => {
+  const cur = x.currency || "USD", size = Number(x.account_size || 0);
+  if (x.max_dd_amount != null)
+    return ddCell(x.max_dd_amount, x.max_dd_percent,
+      x.dd_max_limit_percent != null ? x.dd_max_limit_percent : 10,
+      x.peak_equity || size, cur);
+  const amount = Math.max(0, size - Number(x.equity||0));
+  return ddCell(amount, size ? 100*amount/size : 0, 10, size, cur);
+};
 const typeBadge = t => {
   const label = t || "Funded";
   return `<span class="type-badge ${TYPE_CLASS[label.toLowerCase()] || "t-otra"}">${esc(label)}</span>`;
@@ -478,12 +516,13 @@ function renderAccounts(a){
       : "Ninguna todavía. Pulsa «+ Añadir cuenta», pon esos valores en el EA de tu MT5 y la cuenta aparece aquí sola al primer envío.") + '</div>';
     return;
   }
-  box.innerHTML = `<table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Empresa</th><th>Goal / Progreso</th><th>Servidor</th><th class="num">Balance</th><th class="num">Equity</th><th class="num">Profit abierto</th><th class="num">Hoy cerrado</th><th class="num">Último dato</th></tr></thead>
+  box.innerHTML = `<table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Empresa</th><th>Goal / Progreso</th><th>Servidor</th><th class="num">Balance</th><th class="num">Equity</th><th class="num">Profit abierto</th><th class="num">Hoy cerrado</th><th>DD diario</th><th>DD máximo</th><th class="num">Último dato</th></tr></thead>
   <tbody>${rows.map(x=>`<tr><td>${esc(x.label||x.account_id)}${x.sample?' <span class="small">(ejemplo)</span>':""}</td>
     <td>${typeBadge(x.account_type)}</td><td>${esc(x.company||"—")}</td><td>${goalCell(x)}</td><td>${esc(x.server||"")}</td>
     <td class="num">${fmt(x.balance,x.currency||"USD")}</td><td class="num">${fmt(x.equity,x.currency||"USD")}</td>
     <td class="num ${x.profit>=0?"up":"down"}">${fmt(x.profit,x.currency||"USD")}</td>
     <td class="num ${x.closed_today>=0?"up":"down"}">${fmt(x.closed_today,x.currency||"USD")}</td>
+    <td>${dailyDDCell(x)}</td><td>${maxDDCell(x)}</td>
     <td class="num">${x.ts?new Date(x.ts).toLocaleTimeString("es-ES"):"—"}</td></tr>`).join("")}</tbody></table>`;
 }
 
@@ -539,6 +578,8 @@ function addValues(){
     CompanyName: company,
     AccountSize: Number(document.getElementById("newSize").value || 0),
     GoalPercent: Number(document.getElementById("newGoal").value || 0),
+    DailyDrawdownPercent: Number(document.getElementById("newDailyDD").value || 0),
+    MaxDrawdownPercent: Number(document.getElementById("newMaxDD").value || 0),
     IntervalSeconds: Math.max(10, Number(document.getElementById("newInterval").value || 30))
   };
 }
@@ -551,6 +592,8 @@ function setFileText(v, maskToken){
     "CompanyName=" + v.CompanyName,
     "AccountSize=" + v.AccountSize.toFixed(1),
     "GoalPercent=" + v.GoalPercent.toFixed(1),
+    "DailyDrawdownPercent=" + v.DailyDrawdownPercent.toFixed(1),
+    "MaxDrawdownPercent=" + v.MaxDrawdownPercent.toFixed(1),
     "IntervalSeconds=" + v.IntervalSeconds
   ].join("\r\n") + "\r\n";
 }
@@ -566,7 +609,7 @@ document.getElementById("addAccountBtn").onclick = () => {
   addPanel.classList.toggle("open");
   updateAddOut();
 };
-["newApiUrl","newApiToken","newLabel","newCompany","newSize","newGoal","newInterval"].forEach(id =>
+["newApiUrl","newApiToken","newLabel","newCompany","newSize","newGoal","newDailyDD","newMaxDD","newInterval"].forEach(id =>
   document.getElementById(id).addEventListener("input", updateAddOut));
 document.querySelectorAll('input[name="phase"]').forEach(radio => {
   radio.addEventListener("change", () => {
