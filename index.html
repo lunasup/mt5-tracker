@@ -46,6 +46,17 @@
   .t-evaluacion{background:#fef3c7;color:#92400e}.t-personal{background:#fce7f3;color:#9d174d}
   .t-otra{background:#f3f4f6;color:#374151}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+  .seg{display:flex;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:transparent;padding:8px 11px;cursor:pointer;font:inherit;font-size:13px;color:#374151}
+  .seg button.active{background:#7c3aed;color:#fff;font-weight:700}
+  body.dark .seg{background:#111827;border-color:#1f2937}
+  body.dark .seg button{color:#d1d5db}
+  body.dark .seg button.active{background:#7c3aed;color:#fff}
+  .del-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px}
+  .del-row select{padding:8px;border:1px solid #d1d5db;border-radius:8px;font:inherit;background:#fff;color:#111827;max-width:100%}
+  body.dark .del-row select{background:#0b1120;border-color:#374151;color:#e5e7eb}
+  .btn-danger{color:#b91c1c;border-color:#fecaca}
+  body.dark .btn-danger{color:#fca5a5;border-color:#7f1d1d}
   .chip{border:1px solid #e5e7eb;background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
   .chip.active{background:#7c3aed;color:#fff;border-color:#7c3aed;font-weight:600}
   .add-panel{display:none;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-top:14px;background:#fafafa}
@@ -108,6 +119,13 @@
           <button class="apply" id="applyCustom" type="button">Aplicar</button>
           <button class="clear" id="clearFilter" type="button">Limpiar filtro</button>
         </div>
+      </div>
+      <div class="seg" id="faseSeg" title="Ver estadísticas por fase">
+        <button type="button" data-fase="todas" class="active">Todas</button>
+        <button type="button" data-fase="demo">Demo</button>
+        <button type="button" data-fase="fase1">Fase 1</button>
+        <button type="button" data-fase="fase2">Fase 2</button>
+        <button type="button" data-fase="funded">Funded</button>
       </div>
       <button class="btn" id="shareBtn" type="button" title="Copiar link">↗</button>
     </div>
@@ -179,6 +197,11 @@
       <button class="btn" id="copyAddBtn" type="button" style="margin-top:10px">Copiar valores para el EA</button>
     </div>
 
+    <div class="del-row">
+      <select id="delSelect" aria-label="Seleccionar cuenta a borrar"></select>
+      <button class="btn btn-danger" id="delBtn" type="button">🗑 Borrar cuenta</button>
+      <span class="small" id="delMsg"></span>
+    </div>
     <div class="chips" id="typeChips"></div>
     <div id="accounts"></div>
   </section>
@@ -310,6 +333,25 @@ async function load(){
   }
 }
 
+let FASE = "todas";
+const faseKey = t => {
+  const x = String(t || "").toLowerCase();
+  if (x.includes("demo")) return "demo";
+  if (x.includes("fase 1") || x === "fase1") return "fase1";
+  if (x.includes("fase 2") || x === "fase2") return "fase2";
+  if (x.includes("funded") || x.includes("fondeo") || x.includes("live")) return "funded";
+  return x;
+};
+const enFase = e => FASE === "todas" || faseKey(e.account_type || e.fase) === FASE;
+document.querySelectorAll("#faseSeg button").forEach(b => {
+  b.onclick = () => {
+    FASE = b.dataset.fase;
+    document.querySelectorAll("#faseSeg button").forEach(x =>
+      x.classList.toggle("active", x === b));
+    if (DATA) render(DATA);
+  };
+});
+
 const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || fecha <= RANGE.to);
 
 // Totales del periodo. Con "events" (registro con fecha de cada evaluación,
@@ -317,8 +359,8 @@ const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || f
 // totales manuales y el filtro solo afecta a la gráfica.
 function totals(d){
   const m = d.manual || {};
-  const ev = (d.events || []).filter(e => enRango(e.date));
-  if(!(d.events || []).length){
+  const ev = (d.events || []).filter(e => enRango(e.date) && enFase(e));
+  if(!(d.events || []).length && FASE === "todas"){
     return { evaluaciones:m.evaluaciones||0, live:m.cuentas_live||0,
              gastos:m.gastos_totales||0, ganancias:m.ganancias_totales||0,
              retiros:m.retiros||0, mejor:m.mejor_dia||0, peor:m.peor_dia||0,
@@ -410,7 +452,14 @@ function renderAccounts(a){
     chip.onclick = () => { TYPE_FILTER = chip.dataset.type; if(DATA) render(DATA); };
   });
 
-  const rows = TYPE_FILTER === "Todas" ? a : a.filter(x => (x.account_type || "Funded") === TYPE_FILTER);
+  const del = document.getElementById("delSelect");
+  const reales = a.filter(x => !x.sample);
+  del.innerHTML = reales.length
+    ? reales.map(x => `<option value="${esc(x.account_id)}">${esc(x.label || x.account_id)} · ${esc(x.account_type || "")}${x.company ? " · " + esc(x.company) : ""}</option>`).join("")
+    : '<option value="">Sin cuentas conectadas</option>';
+  document.getElementById("delBtn").disabled = !reales.length;
+  let rows = TYPE_FILTER === "Todas" ? a : a.filter(x => (x.account_type || "Funded") === TYPE_FILTER);
+  if (FASE !== "todas") rows = rows.filter(x => faseKey(x.account_type) === FASE);
   if(!rows.length){
     box.innerHTML = '<div class="empty">' + (a.length
       ? "No hay cuentas de este tipo todavía."
@@ -425,6 +474,42 @@ function renderAccounts(a){
     <td class="num ${x.closed_today>=0?"up":"down"}">${fmt(x.closed_today,x.currency||"USD")}</td>
     <td class="num">${x.ts?new Date(x.ts).toLocaleTimeString("es-ES"):"—"}</td></tr>`).join("")}</tbody></table>`;
 }
+
+/* ---------- Borrar cuenta de los datos ---------- */
+document.getElementById("delBtn").onclick = async () => {
+  const sel = document.getElementById("delSelect");
+  const id = sel.value;
+  const msg = document.getElementById("delMsg");
+  if (!id) return;
+  const nombre = sel.options[sel.selectedIndex].textContent;
+  if (!confirm("¿Borrar de los datos la cuenta:\n" + nombre +
+      "\n\nDesaparece de la página. Si su EA sigue activo en MT5, volverá a aparecer en el próximo envío.")) return;
+  let token = sessionStorage.getItem("tracker-token") || "";
+  if (!token) {
+    token = prompt("Pega tu token secreto del tracker (el mismo del EA). Solo se guarda en esta pestaña del navegador:") || "";
+    if (!token) return;
+    sessionStorage.setItem("tracker-token", token);
+  }
+  msg.textContent = "Borrando…";
+  try {
+    const base = API_URL.replace(/\/data$/, "");
+    const r = await fetch(base + "/delete-account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ account_id: id }),
+    });
+    if (r.status === 401) {
+      sessionStorage.removeItem("tracker-token");
+      msg.textContent = "Token incorrecto, inténtalo otra vez.";
+      return;
+    }
+    if (!r.ok) throw new Error(r.status);
+    msg.textContent = "Cuenta borrada ✓";
+    loadData();
+  } catch (e) {
+    msg.textContent = "No se pudo borrar, revisa tu conexión.";
+  }
+};
 
 /* ---------- Añadir cuenta (demo / fondeo + empresa) ---------- */
 const addPanel = document.getElementById("addPanel");
