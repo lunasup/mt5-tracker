@@ -346,7 +346,12 @@ const faseKey = t => {
   if (x.includes("funded") || x.includes("fondeo") || x.includes("live")) return "funded";
   return x;
 };
-const enFase = e => FASE === "todas" || faseKey(e.account_type || e.fase) === FASE;
+// "Todas" = solo Fase 1 + Fase 2 + Funded. La Demo NO entra en Todas,
+// tiene su propia pestaña.
+const enFase = e => {
+  const k = faseKey(e.account_type || e.fase);
+  return FASE === "todas" ? ["fase1","fase2","funded"].includes(k) : k === FASE;
+};
 document.querySelectorAll("#faseSeg button").forEach(b => {
   b.onclick = () => {
     FASE = b.dataset.fase;
@@ -364,11 +369,18 @@ const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || f
 function totals(d){
   const m = d.manual || {};
   const ev = (d.events || []).filter(e => enRango(e.date) && enFase(e));
-  if(!(d.events || []).length && FASE === "todas"){
-    return { evaluaciones:m.evaluaciones||0, live:m.cuentas_live||0,
-             gastos:m.gastos_totales||0, ganancias:m.ganancias_totales||0,
-             retiros:m.retiros||0, mejor:m.mejor_dia||0, peor:m.peor_dia||0,
-             promedio:m.promedio_diario||0 };
+  if(!(d.events || []).length){
+    // Sin eventos manuales, las tarjetas salen de las cuentas conectadas
+    // de la pestaña activa, para que cada pestaña muestre información real.
+    const acc = (d.accounts || []).filter(a => !a.sample && enFase(a));
+    const ganancias = acc.reduce((sum,a)=>sum + (Number(a.equity||0) - Number(a.account_size||0)),0);
+    return {
+      evaluaciones: acc.filter(a=>["fase1","fase2"].includes(faseKey(a.account_type))).length,
+      live: acc.filter(a=>faseKey(a.account_type)==="funded").length,
+      gastos: FASE === "todas" ? (m.gastos_totales||0) : 0,
+      ganancias,
+      retiros:0, mejor:0, peor:0, promedio:0
+    };
   }
   const sum = t => ev.filter(e=>e.type===t).reduce((s,e)=>s+(e.amount||0),0);
   const count = t => ev.filter(e=>e.type===t).length;
@@ -449,12 +461,7 @@ const typeBadge = t => {
 function renderAccounts(a){
   const box = document.getElementById("accounts");
   // Chips de filtro por tipo, segun los tipos que existan.
-  const tipos = ["Todas", ...new Set(a.map(x => x.account_type || "Funded"))];
-  document.getElementById("typeChips").innerHTML = tipos.map(t =>
-    `<button class="chip ${t===TYPE_FILTER?"active":""}" data-type="${esc(t)}" type="button">${esc(t)}</button>`).join("");
-  document.querySelectorAll("#typeChips .chip").forEach(chip => {
-    chip.onclick = () => { TYPE_FILTER = chip.dataset.type; if(DATA) render(DATA); };
-  });
+  document.getElementById("typeChips").innerHTML = "";
 
   const del = document.getElementById("delSelect");
   const reales = a.filter(x => !x.sample);
@@ -462,11 +469,12 @@ function renderAccounts(a){
     ? reales.map(x => `<option value="${esc(x.account_id)}">${esc(x.label || x.account_id)} · ${esc(x.account_type || "")}${x.company ? " · " + esc(x.company) : ""}</option>`).join("")
     : '<option value="">Sin cuentas conectadas</option>';
   document.getElementById("delBtn").disabled = !reales.length;
-  let rows = TYPE_FILTER === "Todas" ? a : a.filter(x => (x.account_type || "Funded") === TYPE_FILTER);
-  if (FASE !== "todas") rows = rows.filter(x => faseKey(x.account_type) === FASE);
+  let rows = a.filter(x => enFase(x));
   if(!rows.length){
     box.innerHTML = '<div class="empty">' + (a.length
-      ? "No hay cuentas de este tipo todavía."
+      ? (FASE === "todas"
+          ? "No hay cuentas de Fase 1, Fase 2 o Funded todavía. Tu cuenta Demo está en la pestaña Demo."
+          : "No hay cuentas en esta pestaña todavía.")
       : "Ninguna todavía. Pulsa «+ Añadir cuenta», pon esos valores en el EA de tu MT5 y la cuenta aparece aquí sola al primer envío.") + '</div>';
     return;
   }
