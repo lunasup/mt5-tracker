@@ -610,7 +610,8 @@ function esBreach(x){
   const auto = (limD > 0 && ddD >= limD) || (limM > 0 && ddM >= limM);
   if (auto) {
     const todo = cuentaCfg();
-    todo[x.account_id] = Object.assign({}, todo[x.account_id] || {}, { breach: true });
+    todo[x.account_id] = Object.assign({}, todo[x.account_id] || {},
+      { breach: true, breachFecha: new Date().toISOString().slice(0,10) });
     try { localStorage.setItem("tracker-cuenta-config", JSON.stringify(todo)); } catch(e) {}
     return true;
   }
@@ -618,18 +619,29 @@ function esBreach(x){
 }
 function breachCell(x){
   const on = esBreach(x);
+  const costo = Number((cuentaCfg()[x.account_id] || {}).costo || 0);
   return (on ? '<div style="font-weight:800;color:#dc2626;margin-bottom:6px">💥 BREACH</div>' : "") +
     '<button class="btn btn-breach' + (on ? " on" : "") + '" type="button" data-breach="' +
     esc(x.account_id) + '" style="padding:5px 10px;font-size:13px" title="' +
     (on ? "Cuenta perdida. Pulsa para desmarcar si fue un error."
         : "Marcar cuenta como perdida (breach)") + '">' +
-    (on ? "Breach ✓" : "Breach") + '</button>';
+    (on ? "Breach ✓" : "Breach") + '</button>' +
+    '<div class="small" style="margin-top:6px">Costo de la cuenta $</div>' +
+    '<input type="number" min="0" step="any" value="' + costo + '" data-costo="' +
+    esc(x.account_id) + '" style="width:90px;padding:5px 7px;border:1px solid #d1d5db;' +
+    'border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px" ' +
+    'title="Lo que pagaste por esta cuenta. Si entra en breach antes del cobro, cuenta como gasto.">';
 }
+document.getElementById("accounts").addEventListener("change", e => {
+  const inp = e.target.closest("input[data-costo]");
+  if (inp) guardarCfg(inp.dataset.costo, { costo: Math.max(0, Number(inp.value) || 0) });
+});
 document.getElementById("accounts").addEventListener("click", e => {
   const b = e.target.closest("button[data-breach]");
   if (!b) return;
   const cfg = cuentaCfg()[b.dataset.breach] || {};
-  guardarCfg(b.dataset.breach, { breach: !cfg.breach });
+  guardarCfg(b.dataset.breach, { breach: !cfg.breach,
+    breachFecha: !cfg.breach ? new Date().toISOString().slice(0,10) : cfg.breachFecha });
 });
 
 const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || fecha <= RANGE.to);
@@ -644,13 +656,19 @@ function totals(d){
     // Sin eventos manuales, las tarjetas salen de las cuentas conectadas
     // de la pestaña activa, para que cada pestaña muestre información real.
     const acc = (d.accounts || []).filter(a => !a.sample && enFase(a));
-    const ganancias = acc.reduce((sum,a)=>sum + (Number(a.equity||0) - Number(a.account_size||0)),0);
+    const cfg = cuentaCfg();
+    const perdidas = acc.filter(a => esBreach(a));
+    const vivas = acc.filter(a => !esBreach(a));
+    const ganancias = vivas.reduce((sum,a)=>sum + (Number(a.equity||0) - Number(a.account_size||0)),0);
+    const gastosBreach = perdidas.reduce((sum,a)=>sum + Number((cfg[a.account_id]||{}).costo||0),0);
     return {
       evaluaciones: acc.filter(a=>["fase1","fase2"].includes(faseKey(a.account_type))).length,
-      live: acc.filter(a=>faseKey(a.account_type)==="funded").length,
-      gastos: FASE === "todas" ? (m.gastos_totales||0) : 0,
+      live: vivas.filter(a=>faseKey(a.account_type)==="funded").length,
+      gastos: (FASE === "todas" ? (m.gastos_totales||0) : 0) + gastosBreach,
       ganancias,
-      retiros:0, mejor:0, peor:0, promedio:0
+      retiros:0,
+      mejor: acc.reduce((mx,a)=>Math.max(mx, Number(a.best_day_profit||0)),0),
+      peor:0, promedio:0
     };
   }
   const sum = t => ev.filter(e=>e.type===t).reduce((s,e)=>s+(e.amount||0),0);
@@ -909,7 +927,22 @@ document.getElementById("downloadSetBtn").onclick = e => {
   setTimeout(()=> e.currentTarget.textContent = "Descargar archivo .set", 2000);
 };
 
-function drawChart(h){
+function ajustarBreach(h){
+  const cfg = cuentaCfg();
+  const perdidas = ((DATA && DATA.accounts) || []).filter(a => !a.sample && esBreach(a));
+  if (!perdidas.length) return h;
+  return h.map(p => {
+    let extra = 0;
+    perdidas.forEach(a => {
+      const c = cfg[a.account_id] || {};
+      if (!c.breachFecha || p.date >= c.breachFecha) extra += Number(c.costo || 0);
+    });
+    return Object.assign({}, p, { gastos: (p.gastos||0) + extra,
+                                  capital: (p.capital||0) - extra });
+  });
+}
+function drawChart(h0){
+  const h = ajustarBreach(h0);
   const c = document.getElementById("chart"), ctx = c.getContext("2d");
   const W=c.width,H=c.height,pad={l:64,r:16,t:16,b:34};
   ctx.clearRect(0,0,W,H);
