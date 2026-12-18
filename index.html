@@ -772,7 +772,7 @@ const dailyDDCell = x => {
   if (x.day_dd_amount != null)
     return ddCell(x.day_dd_amount, x.day_dd_percent,
       x.dd_daily_limit_percent != null ? x.dd_daily_limit_percent : 5,
-      x.day_start_equity || size, cur);
+      size, cur);
   const base = size || (Number(x.balance||0) - Number(x.closed_today||0));
   const amount = Math.max(0, -(Number(x.closed_today||0) + Number(x.profit||0)));
   return ddCell(amount, base ? 100*amount/base : 0, 5, base, cur);
@@ -782,7 +782,7 @@ const maxDDCell = x => {
   if (x.max_dd_amount != null)
     return ddCell(x.max_dd_amount, x.max_dd_percent,
       x.dd_max_limit_percent != null ? x.dd_max_limit_percent : 10,
-      x.peak_equity || size, cur);
+      size, cur);
   const amount = Math.max(0, size - Number(x.equity||0));
   return ddCell(amount, size ? 100*amount/size : 0, 10, size, cur);
 };
