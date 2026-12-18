@@ -47,7 +47,7 @@
   .t-otra{background:#f3f4f6;color:#374151}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
   .seg{display:flex;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff}
-  .seg button{border:0;background:transparent;padding:8px 11px;cursor:pointer;font:inherit;font-size:13px;color:#374151}
+  .seg button{border:0;background:transparent;padding:8px 11px;cursor:pointer;font:inherit;font-size:13px;color:#374151;white-space:nowrap}
   .seg button.active{background:#7c3aed;color:#fff;font-weight:700}
   body.dark .seg{background:#111827;border-color:#1f2937}
   body.dark .seg button{color:#d1d5db}
@@ -117,7 +117,7 @@
   body.dark .logo-sub{color:#9ca3af}
   .table-scroll{overflow-x:auto}
   .seg button:disabled{opacity:.38;cursor:not-allowed}
-  .fase-ctrl{display:flex;flex-direction:column;gap:6px}
+  .fase-ctrl{display:flex;flex-direction:column;gap:6px;min-width:210px}
   @media(max-width:820px){
     .layout{flex-direction:column}
     .sidebar{width:100%;flex:none;height:auto;position:static;display:flex;align-items:center;gap:10px;padding:12px 14px}
@@ -509,7 +509,10 @@ document.getElementById("accounts").addEventListener("click", e => {
   if (!b || b.disabled) return;
   if (b.dataset.setFase) { FASE_EXPANDIDA.delete(b.dataset.acc);
     guardarCfg(b.dataset.acc, { fase: b.dataset.setFase }); }
-  if (b.dataset.setFases) guardarCfg(b.dataset.acc, { fases: Number(b.dataset.setFases) });
+  if (b.dataset.setFases) {
+    if ((cuentaCfg()[b.dataset.acc] || {}).fase) FASE_EXPANDIDA.delete(b.dataset.acc);
+    guardarCfg(b.dataset.acc, { fases: Number(b.dataset.setFases) });
+  }
 });
 
 
