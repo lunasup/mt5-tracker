@@ -6,7 +6,7 @@
 <title>Tracker de fondeo</title>
 <style>
   *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f6fb;color:#111827}
-  .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 48px}
+  .wrap{max-width:none;margin:0;padding:24px 14px 48px}
   header{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
   h1{font-size:28px;margin:0} .sub{color:#6b7280;margin-top:4px;font-size:14px}
   .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -38,7 +38,7 @@
   canvas{width:100%;height:340px;display:block}
   .legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
   .pill{font-size:12px;border-radius:999px;padding:4px 10px;background:#f3f4f6}
-  table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eef0f4}
+  table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #eef0f4}
   th{color:#6b7280;font-weight:600}td.num,th.num{text-align:right}
   .empty{color:#6b7280;padding:14px 0 4px;font-size:14px}
   .type-badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
@@ -70,7 +70,7 @@
     border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;margin:0}
   .phase-row input{accent-color:#7c3aed;width:auto}
   .phase-row label:has(input:checked){background:#ede9fe;border-color:#7c3aed;font-weight:700;color:#5b21b6}
-  .goal-bar{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:110px;margin-top:5px}
+  .goal-bar{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:82px;margin-top:5px}
   .goal-fill{height:100%;background:#7c3aed;border-radius:999px}
   .goal-fill.done{background:#16a34a}
   .goal-fill.dd{background:#f59e0b}
@@ -101,7 +101,7 @@
 
   /* Menu lateral tipo tracker */
   .layout{display:flex;min-height:100vh}
-  .sidebar{width:210px;flex:0 0 210px;background:#fff;border-right:1px solid #e5e7eb;padding:18px 14px;position:sticky;top:0;height:100vh}
+  .sidebar{width:185px;flex:0 0 185px;background:#fff;border-right:1px solid #e5e7eb;padding:18px 14px;position:sticky;top:0;height:100vh}
   .logo{display:flex;align-items:center;gap:10px;margin-bottom:26px}
   .logo-badge{width:34px;height:34px;border-radius:9px;background:#7c3aed;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:17px}
   .logo-name{font-weight:800;letter-spacing:.04em;font-size:15px}
@@ -117,7 +117,7 @@
   body.dark .logo-sub{color:#9ca3af}
   .table-scroll{overflow-x:auto}
   .seg button:disabled{opacity:.38;cursor:not-allowed}
-  .fase-ctrl{display:flex;flex-direction:column;gap:6px;min-width:210px}
+  .fase-ctrl{display:flex;flex-direction:column;gap:6px;min-width:195px}
   @media(max-width:820px){
     .layout{flex-direction:column}
     .sidebar{width:100%;flex:none;height:auto;position:static;display:flex;align-items:center;gap:10px;padding:12px 14px}
