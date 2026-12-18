@@ -629,7 +629,6 @@ document.getElementById("accounts").addEventListener("click", e => {
   const b = e.target.closest("button[data-breach]");
   if (!b) return;
   const cfg = cuentaCfg()[b.dataset.breach] || {};
-  if (!cfg.breach && !confirm("¿Marcar esta cuenta como BREACH (perdida)?")) return;
   guardarCfg(b.dataset.breach, { breach: !cfg.breach });
 });
 
