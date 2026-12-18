@@ -490,8 +490,8 @@ function faseCtrl(x){
     '>' + texto + '</button>';
   return '<div class="fase-ctrl"><div class="seg">' +
     btn("fase1","Fase 1",true,"") +
-    btn("fase2","Fase 2",puedeF2, fases === 1 ? "Cuenta de 1 fase: no hay Fase 2"
-      : "Primero alcanza el goal de Fase 1 (+" + g.g1 + "%)") +
+    (fases === 2 ? btn("fase2","Fase 2",puedeF2,
+      "Primero alcanza el goal de Fase 1 (+" + g.g1 + "%)") : "") +
     btn("funded","Funded",puedeFunded, fases === 1
       ? "Primero alcanza el goal de Fase 1 (+" + g.g1 + "%)"
       : "Primero alcanza los goals de Fase 1 (+" + g.g1 + "%) y Fase 2 (+" + g.g2 + "%)") +
@@ -509,10 +509,7 @@ document.getElementById("accounts").addEventListener("click", e => {
   if (!b || b.disabled) return;
   if (b.dataset.setFase) { FASE_EXPANDIDA.delete(b.dataset.acc);
     guardarCfg(b.dataset.acc, { fase: b.dataset.setFase }); }
-  if (b.dataset.setFases) {
-    if ((cuentaCfg()[b.dataset.acc] || {}).fase) FASE_EXPANDIDA.delete(b.dataset.acc);
-    guardarCfg(b.dataset.acc, { fases: Number(b.dataset.setFases) });
-  }
+  if (b.dataset.setFases) guardarCfg(b.dataset.acc, { fases: Number(b.dataset.setFases) });
 });
 
 
