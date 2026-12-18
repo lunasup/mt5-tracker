@@ -98,12 +98,45 @@
   body.dark .empty{color:#9ca3af}
   @media(max-width:820px){.grid,.grid4{grid-template-columns:1fr 1fr}.value{font-size:24px}.panel{width:min(300px,86vw)}}
   @media(max-width:520px){.grid,.grid4{grid-template-columns:1fr}}
+
+  /* Menu lateral tipo tracker */
+  .layout{display:flex;min-height:100vh}
+  .sidebar{width:210px;flex:0 0 210px;background:#fff;border-right:1px solid #e5e7eb;padding:18px 14px;position:sticky;top:0;height:100vh}
+  .logo{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+  .logo-badge{width:34px;height:34px;border-radius:9px;background:#7c3aed;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:17px}
+  .logo-name{font-weight:800;letter-spacing:.04em;font-size:15px}
+  .logo-sub{color:#6b7280;font-size:12px}
+  .nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:10px;font:inherit;font-size:15px;cursor:pointer;color:#374151;margin-bottom:4px}
+  .nav-item:hover{background:#f3f4f6}
+  .nav-item.active{background:#ede9fe;color:#6d28d9;font-weight:700}
+  .layout .wrap{flex:1;min-width:0}
+  body.dark .sidebar{background:#111827;border-right-color:#1f2937}
+  body.dark .nav-item{color:#d1d5db}
+  body.dark .nav-item:hover{background:#1f2937}
+  body.dark .nav-item.active{background:#312e81;color:#c4b5fd}
+  body.dark .logo-sub{color:#9ca3af}
+  .table-scroll{overflow-x:auto}
+  .seg button:disabled{opacity:.38;cursor:not-allowed}
+  .fase-ctrl{display:flex;flex-direction:column;gap:6px}
+  @media(max-width:820px){
+    .layout{flex-direction:column}
+    .sidebar{width:100%;flex:none;height:auto;position:static;display:flex;align-items:center;gap:10px;padding:12px 14px}
+    .logo{margin-bottom:0;margin-right:8px}
+    .nav-item{width:auto;margin-bottom:0}
+  }
 </style>
 </head>
 <body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-badge">T</div>
+      <div><div class="logo-name">TRACKER</div><div class="logo-sub">TradeSfera</div></div></div>
+    <button class="nav-item active" id="navDashboard" type="button">📊 Dashboard</button>
+    <button class="nav-item" id="navCuentas" type="button">💼 Cuentas</button>
+  </aside>
 <div class="wrap">
   <header>
-    <div><h1>Dashboard</h1><div class="sub">Resumen de tu rendimiento</div></div>
+    <div><h1 id="pageTitle">Dashboard</h1><div class="sub" id="pageSub">Resumen de tu rendimiento</div></div>
     <div class="toolbar">
       <div class="live"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
       <button class="btn" id="hideBtn" type="button">👁 Ocultar valores</button>
@@ -134,6 +167,7 @@
     </div>
   </header>
 
+  <div id="view-dashboard">
   <section class="grid">
     <div class="card"><div class="row"><div class="label">Evaluaciones</div><div class="badge up" id="enProgreso"></div></div><div class="value" id="evaluaciones">—</div></div>
     <div class="card"><div class="row"><div class="label">Cuentas Live</div><div class="badge up" id="activas"></div></div><div class="value" id="live">—</div></div>
@@ -160,10 +194,12 @@
     <div class="card"><div class="label">Retiros</div><div class="value" id="retiros">—</div><div class="small">Número de retiros realizados</div></div>
   </section>
 
-  <section class="card">
+  </div>
+
+  <section class="card" id="view-cuentas" hidden>
     <div class="row">
       <div>
-        <div style="font-weight:700;font-size:18px">Cuentas MT5 en vivo</div>
+        <div style="font-weight:700;font-size:18px">Cuentas</div>
         <div class="small">Balance, equity y profit abierto que envía el EA desde cada terminal. Esto es el estado actual: no cambia con el filtro de fechas. El DD diario reinicia a las 7:00 pm Caracas. Sin contraseñas en esta página.</div>
       </div>
       <button class="btn" id="addAccountBtn" type="button">+ Añadir cuenta</button>
@@ -216,6 +252,7 @@
     <div class="chips" id="typeChips"></div>
     <div id="accounts"></div>
   </section>
+</div>
 </div>
 
 <script>
@@ -356,7 +393,9 @@ const faseKey = t => {
 // "Todas" = solo Fase 1 + Fase 2 + Funded. La Demo NO entra en Todas,
 // tiene su propia pestaña.
 const enFase = e => {
-  const k = faseKey(e.account_type || e.fase);
+  let k = faseKey(e.account_type || e.fase);
+  if (e.account_id && ["fase1","fase2","funded","demo"].includes(k))
+    k = (cuentaCfg()[e.account_id] || {}).fase || k;
   return FASE === "todas" ? ["fase1","fase2","funded"].includes(k) : k === FASE;
 };
 document.querySelectorAll("#faseSeg button").forEach(b => {
@@ -366,6 +405,96 @@ document.querySelectorAll("#faseSeg button").forEach(b => {
       x.classList.toggle("active", x === b));
     if (DATA) render(DATA);
   };
+});
+
+
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* ---------- Menu lateral: Dashboard / Cuentas ---------- */
+function showView(v){
+  document.getElementById("view-dashboard").hidden = v !== "dashboard";
+  document.getElementById("view-cuentas").hidden = v !== "cuentas";
+  document.getElementById("navDashboard").classList.toggle("active", v === "dashboard");
+  document.getElementById("navCuentas").classList.toggle("active", v === "cuentas");
+  document.getElementById("pageTitle").textContent = v === "cuentas" ? "Cuentas" : "Dashboard";
+  document.getElementById("pageSub").textContent = v === "cuentas"
+    ? "Tus cuentas MT5, su fase y los días sin operar" : "Resumen de tu rendimiento";
+  if (v === "dashboard" && DATA) drawChart((DATA.history || []).filter(p => enRango(p.date)));
+}
+document.getElementById("navDashboard").onclick = () => showView("dashboard");
+document.getElementById("navCuentas").onclick = () => showView("cuentas");
+
+/* ---------- Configuracion por cuenta (1 o 2 fases, fase actual) ----------
+   Se guarda en este navegador: la pagina es publica y el EA sigue
+   enviando su AccountType; esto es tu seleccion en la pagina. */
+function cuentaCfg(){
+  try { return JSON.parse(localStorage.getItem("tracker-cuenta-config") || "{}"); }
+  catch(e){ return {}; }
+}
+function guardarCfg(id, cambios){
+  const cfg = cuentaCfg();
+  cfg[id] = Object.assign({}, cfg[id] || {}, cambios);
+  try { localStorage.setItem("tracker-cuenta-config", JSON.stringify(cfg)); } catch(e) {}
+  if (DATA) render(DATA);
+}
+const GOAL_FASE = { fase1: 8, fase2: 5, funded: 6 };
+function faseDeCuenta(x){
+  const cfg = cuentaCfg()[x.account_id] || {};
+  const fases = cfg.fases === 1 ? 1 : 2;
+  let fase = cfg.fase || faseKey(x.account_type);
+  if (!["fase1","fase2","funded"].includes(fase)) fase = "fase1";
+  if (fases === 1 && fase === "fase2") fase = "fase1";
+  return { fases, fase };
+}
+// Goal alcanzado segun el equity contra el tamano inicial. Si el EA ya
+// reporta Fase 2 o Funded, las fases anteriores cuentan como pasadas.
+function goalsAlcanzados(x){
+  const size = Number(x.account_size || 0), eq = Number(x.equity || 0);
+  const tipo = faseKey(x.account_type);
+  const g1 = tipo === "fase1" && Number(x.goal_percent) ? Number(x.goal_percent) : GOAL_FASE.fase1;
+  const g2 = tipo === "fase2" && Number(x.goal_percent) ? Number(x.goal_percent) : GOAL_FASE.fase2;
+  const f1 = ["fase2","funded"].includes(tipo) || (size > 0 && eq >= size * (1 + g1/100));
+  const f2 = tipo === "funded" || (size > 0 && eq >= size * (1 + g2/100));
+  return { f1, f2, g1, g2 };
+}
+function diasSinOperar(x){
+  if (Number(x.positions || 0) > 0 || Number(x.closed_today || 0) !== 0)
+    return '<b>0</b><div class="small">operó hoy</div>';
+  const ts = Number(x.last_trade_ts || 0);
+  if (!ts) return '—<div class="small">sin registro todavía</div>';
+  const dia = t => new Intl.DateTimeFormat("en-CA",{timeZone:"America/Caracas",
+    year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+  const dias = Math.round((Date.parse(dia(Date.now())) - Date.parse(dia(ts*1000))) / 86400000);
+  return '<b>' + Math.max(0, dias) + '</b><div class="small">última operación ' +
+    new Date(ts*1000).toLocaleDateString("es-ES") + '</div>';
+}
+function faseCtrl(x){
+  const { fases, fase } = faseDeCuenta(x);
+  const g = goalsAlcanzados(x);
+  const puedeF2 = fases === 2 && g.f1;
+  const puedeFunded = fases === 1 ? g.f1 : (g.f1 && g.f2);
+  const btn = (valor, texto, puede, motivo) =>
+    '<button type="button" data-acc="' + esc(x.account_id) + '" data-set-fase="' + valor + '"' +
+    (fase === valor ? ' class="active"' : '') + (puede ? '' : ' disabled title="' + motivo + '"') +
+    '>' + texto + '</button>';
+  return '<div class="fase-ctrl"><div class="seg">' +
+    btn("fase1","Fase 1",true,"") +
+    btn("fase2","Fase 2",puedeF2, fases === 1 ? "Cuenta de 1 fase: no hay Fase 2"
+      : "Primero alcanza el goal de Fase 1 (+" + g.g1 + "%)") +
+    btn("funded","Funded",puedeFunded, fases === 1
+      ? "Primero alcanza el goal de Fase 1 (+" + g.g1 + "%)"
+      : "Primero alcanza los goals de Fase 1 (+" + g.g1 + "%) y Fase 2 (+" + g.g2 + "%)") +
+    '</div><div class="seg">' +
+    '<button type="button" data-acc="' + esc(x.account_id) + '" data-set-fases="1"' +
+      (fases === 1 ? ' class="active"' : '') + '>1 fase</button>' +
+    '<button type="button" data-acc="' + esc(x.account_id) + '" data-set-fases="2"' +
+      (fases === 2 ? ' class="active"' : '') + '>2 fases</button>' +
+    '</div></div>';
+}
+document.getElementById("accounts").addEventListener("click", e => {
+  const b = e.target.closest("button[data-acc]");
+  if (!b || b.disabled) return;
+  if (b.dataset.setFase) guardarCfg(b.dataset.acc, { fase: b.dataset.setFase });
+  if (b.dataset.setFases) guardarCfg(b.dataset.acc, { fases: Number(b.dataset.setFases) });
 });
 
 const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || fecha <= RANGE.to);
@@ -450,7 +579,10 @@ const TYPE_CLASS = { "demo":"t-demo", "fondeo":"t-fondeo", "funded":"t-fondeo",
                      "evaluación fase 1":"t-evaluacion", "evaluación fase 2":"t-evaluacion",
                      "personal":"t-personal" };
 const goalCell = x => {
-  const size = Number(x.account_size||0), goal = Number(x.goal_percent||0);
+  const size = Number(x.account_size||0);
+  const sel = (cuentaCfg()[x.account_id] || {}).fase;
+  const goal = sel && GOAL_FASE[sel] != null &&
+      faseKey(x.account_type) !== sel ? GOAL_FASE[sel] : Number(x.goal_percent||0);
   if(!size || !goal) return "—";
   const cur = x.currency || "USD";
   const target = size * (1 + goal/100);
@@ -516,14 +648,15 @@ function renderAccounts(a){
       : "Ninguna todavía. Pulsa «+ Añadir cuenta», pon esos valores en el EA de tu MT5 y la cuenta aparece aquí sola al primer envío.") + '</div>';
     return;
   }
-  box.innerHTML = `<table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Empresa</th><th>Goal / Progreso</th><th>Servidor</th><th class="num">Balance</th><th class="num">Equity</th><th class="num">Profit abierto</th><th class="num">Hoy cerrado</th><th>DD diario</th><th>DD máximo</th><th class="num">Último dato</th></tr></thead>
+  box.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Empresa</th><th>Goal / Progreso</th><th>Servidor</th><th class="num">Balance</th><th class="num">Equity</th><th class="num">Profit abierto</th><th class="num">Hoy cerrado</th><th>DD diario</th><th>DD máximo</th><th>Días sin operar</th><th>Fase</th><th class="num">Último dato</th></tr></thead>
   <tbody>${rows.map(x=>`<tr><td>${esc(x.label||x.account_id)}${x.sample?' <span class="small">(ejemplo)</span>':""}</td>
     <td>${typeBadge(x.account_type)}</td><td>${esc(x.company||"—")}</td><td>${goalCell(x)}</td><td>${esc(x.server||"")}</td>
     <td class="num">${fmt(x.balance,x.currency||"USD")}</td><td class="num">${fmt(x.equity,x.currency||"USD")}</td>
     <td class="num ${x.profit>=0?"up":"down"}">${fmt(x.profit,x.currency||"USD")}</td>
     <td class="num ${x.closed_today>=0?"up":"down"}">${fmt(x.closed_today,x.currency||"USD")}</td>
     <td>${dailyDDCell(x)}</td><td>${maxDDCell(x)}</td>
-    <td class="num">${x.ts?new Date(x.ts).toLocaleTimeString("es-ES"):"—"}</td></tr>`).join("")}</tbody></table>`;
+    <td>${diasSinOperar(x)}</td><td>${faseCtrl(x)}</td>
+    <td class="num">${x.ts?new Date(x.ts).toLocaleTimeString("es-ES"):"—"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ---------- Borrar cuenta de los datos ---------- */
@@ -639,7 +772,6 @@ document.getElementById("downloadSetBtn").onclick = e => {
   e.currentTarget.textContent = "✓ Descargado " + name + ".set";
   setTimeout(()=> e.currentTarget.textContent = "Descargar archivo .set", 2000);
 };
-const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function drawChart(h){
   const c = document.getElementById("chart"), ctx = c.getContext("2d");
