@@ -118,6 +118,12 @@
   .table-scroll{overflow-x:auto}
   .seg button:disabled{opacity:.38;cursor:not-allowed}
   .fase-ctrl{display:flex;flex-direction:column;gap:6px;min-width:195px}
+  tr.breach-row td{color:#dc2626}
+  tr.breach-row .small{color:#f87171}
+  body.dark tr.breach-row td{color:#f87171}
+  .btn-breach{color:#b91c1c;border-color:#fecaca}
+  body.dark .btn-breach{color:#fca5a5;border-color:#7f1d1d}
+  .btn-breach.on{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:700}
   @media(max-width:820px){
     .layout{flex-direction:column}
     .sidebar{width:100%;flex:none;height:auto;position:static;display:flex;align-items:center;gap:10px;padding:12px 14px}
@@ -591,6 +597,42 @@ document.getElementById("accounts").addEventListener("click", e => {
   if (CONS_ACC) document.getElementById("consPanel").scrollIntoView({behavior:"smooth", block:"nearest"});
 });
 
+
+/* ---------- Breach: cuenta perdida ----------
+   Manual con el boton, o automatico si el DD diario o el DD maximo
+   llega a su limite. Queda marcado aunque el DD diario reinicie. */
+function esBreach(x){
+  const cfg = cuentaCfg()[x.account_id] || {};
+  if (cfg.breach) return true;
+  const limD = x.dd_daily_limit_percent != null ? Number(x.dd_daily_limit_percent) : 5;
+  const limM = x.dd_max_limit_percent != null ? Number(x.dd_max_limit_percent) : 10;
+  const ddD = Number(x.day_dd_percent || 0), ddM = Number(x.max_dd_percent || 0);
+  const auto = (limD > 0 && ddD >= limD) || (limM > 0 && ddM >= limM);
+  if (auto) {
+    const todo = cuentaCfg();
+    todo[x.account_id] = Object.assign({}, todo[x.account_id] || {}, { breach: true });
+    try { localStorage.setItem("tracker-cuenta-config", JSON.stringify(todo)); } catch(e) {}
+    return true;
+  }
+  return false;
+}
+function breachCell(x){
+  const on = esBreach(x);
+  return (on ? '<div style="font-weight:800;color:#dc2626;margin-bottom:6px">💥 BREACH</div>' : "") +
+    '<button class="btn btn-breach' + (on ? " on" : "") + '" type="button" data-breach="' +
+    esc(x.account_id) + '" style="padding:5px 10px;font-size:13px" title="' +
+    (on ? "Cuenta perdida. Pulsa para desmarcar si fue un error."
+        : "Marcar cuenta como perdida (breach)") + '">' +
+    (on ? "Breach ✓" : "Breach") + '</button>';
+}
+document.getElementById("accounts").addEventListener("click", e => {
+  const b = e.target.closest("button[data-breach]");
+  if (!b) return;
+  const cfg = cuentaCfg()[b.dataset.breach] || {};
+  if (!cfg.breach && !confirm("¿Marcar esta cuenta como BREACH (perdida)?")) return;
+  guardarCfg(b.dataset.breach, { breach: !cfg.breach });
+});
+
 const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || fecha <= RANGE.to);
 
 // Totales del periodo. Con "events" (registro con fecha de cada evaluación,
@@ -743,14 +785,14 @@ function renderAccounts(a){
       : "Ninguna todavía. Pulsa «+ Añadir cuenta», pon esos valores en el EA de tu MT5 y la cuenta aparece aquí sola al primer envío.") + '</div>';
     return;
   }
-  box.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Empresa</th><th>Goal / Progreso</th><th>Servidor</th><th class="num">Balance</th><th class="num">Equity</th><th class="num">Profit abierto</th><th class="num">Hoy cerrado</th><th>DD diario</th><th>DD máximo</th><th>Días sin operar</th><th>Fase</th><th>Consistencia</th><th class="num">Último dato</th></tr></thead>
-  <tbody>${rows.map(x=>`<tr><td>${esc(x.label||x.account_id)}${x.sample?' <span class="small">(ejemplo)</span>':""}</td>
+  box.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Empresa</th><th>Goal / Progreso</th><th>Servidor</th><th class="num">Balance</th><th class="num">Equity</th><th class="num">Profit abierto</th><th class="num">Hoy cerrado</th><th>DD diario</th><th>DD máximo</th><th>Días sin operar</th><th>Fase</th><th>Consistencia</th><th>Estado</th><th class="num">Último dato</th></tr></thead>
+  <tbody>${rows.map(x=>`<tr class="${esBreach(x)?"breach-row":""}"><td>${esc(x.label||x.account_id)}${x.sample?' <span class="small">(ejemplo)</span>':""}</td>
     <td>${typeBadge(x.account_type)}</td><td>${esc(x.company||"—")}</td><td>${goalCell(x)}</td><td>${esc(x.server||"")}</td>
     <td class="num">${fmt(x.balance,x.currency||"USD")}</td><td class="num">${fmt(x.equity,x.currency||"USD")}</td>
     <td class="num ${x.profit>=0?"up":"down"}">${fmt(x.profit,x.currency||"USD")}</td>
     <td class="num ${x.closed_today>=0?"up":"down"}">${fmt(x.closed_today,x.currency||"USD")}</td>
     <td>${dailyDDCell(x)}</td><td>${maxDDCell(x)}</td>
-    <td>${diasSinOperar(x)}</td><td>${faseCtrl(x)}</td><td>${consistenciaCell(x)}</td>
+    <td>${diasSinOperar(x)}</td><td>${faseCtrl(x)}</td><td>${consistenciaCell(x)}</td><td>${breachCell(x)}</td>
     <td class="num">${x.ts?new Date(x.ts).toLocaleTimeString("es-ES"):"—"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
