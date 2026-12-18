@@ -612,7 +612,7 @@ function esBreach(x){
   if (auto) {
     const todo = cuentaCfg();
     todo[x.account_id] = Object.assign({}, todo[x.account_id] || {},
-      { breach: true, breachFecha: new Date().toISOString().slice(0,10) });
+      { breach: true, breachFecha: hoyCaracas() });
     try { localStorage.setItem("tracker-cuenta-config", JSON.stringify(todo)); } catch(e) {}
     return true;
   }
@@ -642,9 +642,11 @@ document.getElementById("accounts").addEventListener("click", e => {
   if (!b) return;
   const cfg = cuentaCfg()[b.dataset.breach] || {};
   guardarCfg(b.dataset.breach, { breach: !cfg.breach,
-    breachFecha: !cfg.breach ? new Date().toISOString().slice(0,10) : cfg.breachFecha });
+    breachFecha: !cfg.breach ? hoyCaracas() : cfg.breachFecha });
 });
 
+const hoyCaracas = () => new Intl.DateTimeFormat("en-CA",{timeZone:"America/Caracas",
+  year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const enRango = fecha => (!RANGE.from || fecha >= RANGE.from) && (!RANGE.to || fecha <= RANGE.to);
 
 // Totales del periodo. Con "events" (registro con fecha de cada evaluación,
@@ -661,7 +663,10 @@ function totals(d){
     const perdidas = acc.filter(a => esBreach(a));
     const vivas = acc.filter(a => !esBreach(a));
     const ganancias = vivas.reduce((sum,a)=>sum + (Number(a.equity||0) - Number(a.account_size||0)),0);
-    const gastosBreach = perdidas.reduce((sum,a)=>sum + Number((cfg[a.account_id]||{}).costo||0),0);
+    const gastosBreach = perdidas.reduce((sum,a)=>{
+      const c = cfg[a.account_id] || {};
+      return sum + ((!c.breachFecha || enRango(c.breachFecha)) ? Number(c.costo||0) : 0);
+    },0);
     return {
       evaluaciones: acc.filter(a=>["fase1","fase2"].includes(faseDeCuenta(a).fase)).length,
       enProgreso: vivas.filter(a=>["fase1","fase2"].includes(faseDeCuenta(a).fase)).length,
@@ -933,7 +938,7 @@ document.getElementById("downloadSetBtn").onclick = e => {
 
 function ajustarBreach(h){
   const cfg = cuentaCfg();
-  const perdidas = ((DATA && DATA.accounts) || []).filter(a => !a.sample && esBreach(a));
+  const perdidas = ((DATA && DATA.accounts) || []).filter(a => !a.sample && esBreach(a) && enFase(a));
   if (!perdidas.length) return h;
   return h.map(p => {
     let extra = 0;
