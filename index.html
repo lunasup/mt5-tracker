@@ -401,7 +401,7 @@ const faseKey = t => {
 // tiene su propia pestaña.
 const enFase = e => {
   const tipo = faseKey(e.account_type || e.fase);
-  if (FASE === "demo") return tipo === "demo";
+  if (tipo === "demo") return FASE === "demo"; // la demo nunca se mezcla con Todas ni fases
   let k = tipo;
   if (e.account_id) k = (cuentaCfg()[e.account_id] || {}).fase || k;
   return FASE === "todas" ? ["fase1","fase2","funded"].includes(k) : k === FASE;
