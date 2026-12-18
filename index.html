@@ -468,8 +468,19 @@ function diasSinOperar(x){
   return '<b>' + Math.max(0, dias) + '</b><div class="small">última operación ' +
     new Date(ts*1000).toLocaleDateString("es-ES") + '</div>';
 }
+const FASE_EXPANDIDA = new Set();
 function faseCtrl(x){
   const { fases, fase } = faseDeCuenta(x);
+  const cfg = cuentaCfg()[x.account_id] || {};
+  // Ya elegida la fase: se muestra solo esa, con boton Cambiar.
+  if (cfg.fase && !FASE_EXPANDIDA.has(x.account_id)) {
+    const nombre = { fase1:"Fase 1", fase2:"Fase 2", funded:"Funded" }[fase];
+    return '<div class="fase-ctrl"><div><span class="type-badge ' +
+      (fase === "funded" ? "t-fondeo" : "t-evaluacion") + '">' + nombre + '</span> ' +
+      '<span class="small">' + fases + (fases === 1 ? " fase" : " fases") + '</span></div>' +
+      '<div><button class="btn" type="button" data-expand="' + esc(x.account_id) +
+      '" style="padding:5px 10px;font-size:13px">Cambiar</button></div></div>';
+  }
   const g = goalsAlcanzados(x);
   const puedeF2 = fases === 2 && g.f1;
   const puedeFunded = fases === 1 ? g.f1 : (g.f1 && g.f2);
@@ -492,9 +503,12 @@ function faseCtrl(x){
     '</div></div>';
 }
 document.getElementById("accounts").addEventListener("click", e => {
+  const ex = e.target.closest("button[data-expand]");
+  if (ex) { FASE_EXPANDIDA.add(ex.dataset.expand); if (DATA) render(DATA); return; }
   const b = e.target.closest("button[data-acc]");
   if (!b || b.disabled) return;
-  if (b.dataset.setFase) guardarCfg(b.dataset.acc, { fase: b.dataset.setFase });
+  if (b.dataset.setFase) { FASE_EXPANDIDA.delete(b.dataset.acc);
+    guardarCfg(b.dataset.acc, { fase: b.dataset.setFase }); }
   if (b.dataset.setFases) guardarCfg(b.dataset.acc, { fases: Number(b.dataset.setFases) });
 });
 
