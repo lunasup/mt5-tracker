@@ -400,9 +400,10 @@ const faseKey = t => {
 // "Todas" = solo Fase 1 + Fase 2 + Funded. La Demo NO entra en Todas,
 // tiene su propia pestaña.
 const enFase = e => {
-  let k = faseKey(e.account_type || e.fase);
-  if (e.account_id && ["fase1","fase2","funded","demo"].includes(k))
-    k = (cuentaCfg()[e.account_id] || {}).fase || k;
+  const tipo = faseKey(e.account_type || e.fase);
+  if (FASE === "demo") return tipo === "demo";
+  let k = tipo;
+  if (e.account_id) k = (cuentaCfg()[e.account_id] || {}).fase || k;
   return FASE === "todas" ? ["fase1","fase2","funded"].includes(k) : k === FASE;
 };
 document.querySelectorAll("#faseSeg button").forEach(b => {
@@ -529,7 +530,7 @@ function consistenciaInfo(x){
   const net = Number(x.total_closed_profit || 0);
   const bestDay = Number(x.best_day_profit || 0);
   const bestTrade = Number(x.best_trade_profit || 0);
-  const peor = Math.max(bestDay, bestTrade);
+  const peor = Math.max(0, bestDay, bestTrade);
   const actual = net > 0 ? 100 * peor / net : null;
   const netoNecesario = req > 0 ? peor / (req/100) : 0;
   return { req, net, bestDay, bestTrade, peor, actual, netoNecesario,
@@ -662,13 +663,16 @@ function totals(d){
     const ganancias = vivas.reduce((sum,a)=>sum + (Number(a.equity||0) - Number(a.account_size||0)),0);
     const gastosBreach = perdidas.reduce((sum,a)=>sum + Number((cfg[a.account_id]||{}).costo||0),0);
     return {
-      evaluaciones: acc.filter(a=>["fase1","fase2"].includes(faseKey(a.account_type))).length,
-      live: vivas.filter(a=>faseKey(a.account_type)==="funded").length,
+      evaluaciones: acc.filter(a=>["fase1","fase2"].includes(faseDeCuenta(a).fase)).length,
+      enProgreso: vivas.filter(a=>["fase1","fase2"].includes(faseDeCuenta(a).fase)).length,
+      live: vivas.filter(a=>faseDeCuenta(a).fase==="funded").length,
       gastos: (FASE === "todas" ? (m.gastos_totales||0) : 0) + gastosBreach,
       ganancias,
       retiros:0,
       mejor: acc.reduce((mx,a)=>Math.max(mx, Number(a.best_day_profit||0)),0),
-      peor:0, promedio:0
+      peor: acc.reduce((mn,a)=>Math.min(mn, Number(a.worst_day_profit||0)),0),
+      promedio: (() => { const dias = acc.reduce((n,a)=>n+Number(a.trading_days||0),0);
+        return dias ? acc.reduce((n,a)=>n+Number(a.total_closed_profit||0),0)/dias : 0; })()
     };
   }
   const sum = t => ev.filter(e=>e.type===t).reduce((s,e)=>s+(e.amount||0),0);
@@ -701,16 +705,16 @@ function render(d){
   const neto = t.ganancias - t.gastos;
 
   evaluaciones.textContent = num(t.evaluaciones);
-  enProgreso.textContent = m.evaluaciones_en_progreso != null ? `↑ ${num(m.evaluaciones_en_progreso)} en progreso` : "";
+  enProgreso.textContent = t.enProgreso != null ? `↑ ${num(t.enProgreso)} en progreso` : "";
   live.textContent = num(t.live);
-  activas.textContent = m.cuentas_activas != null ? `↑ ${num(m.cuentas_activas)} activas` : "";
+  activas.textContent = `↑ ${num(t.live)} activas`;
   ratio.textContent = t.evaluaciones ? (100*t.live/t.evaluaciones).toFixed(1)+"%" : "—";
   gastos.textContent = fmt(t.gastos, cur);
   gastoProm.textContent = t.evaluaciones ? "↓ Promedio: "+fmt(t.gastos/t.evaluaciones, cur) : "";
   ganancias.textContent = fmt(t.ganancias, cur);
   ganProm.textContent = t.retiros ? "↑ Promedio: "+fmt(t.ganancias/t.retiros, cur) : "";
   document.getElementById("neto").textContent = fmt(neto, cur);
-  roi.textContent = t.gastos ? "↑ ROI: "+(100*neto/t.gastos).toFixed(1)+"%" : "";
+  roi.textContent = t.gastos ? (neto>=0?"↑":"↓")+" ROI: "+(100*neto/t.gastos).toFixed(1)+"%" : "";
   mejor.textContent = fmt(t.mejor, cur);
   peor.textContent = fmt(t.peor, cur);
   promDia.textContent = fmt(t.promedio, cur);
@@ -942,7 +946,12 @@ function ajustarBreach(h){
   });
 }
 function drawChart(h0){
-  const h = ajustarBreach(h0);
+  let h = ajustarBreach(h0);
+  const acc = ((DATA && DATA.accounts) || []).filter(a => !a.sample && enFase(a));
+  const sizeTotal = acc.reduce((n,a)=>n+Number(a.account_size||0),0);
+  if (sizeTotal > 0) h = h.map(p => p.equity_mt5 == null ? p :
+    Object.assign({}, p, { ganancias: p.equity_mt5 - sizeTotal,
+                           capital: (p.equity_mt5 - sizeTotal) - (p.gastos||0) }));
   const c = document.getElementById("chart"), ctx = c.getContext("2d");
   const W=c.width,H=c.height,pad={l:64,r:16,t:16,b:34};
   ctx.clearRect(0,0,W,H);
