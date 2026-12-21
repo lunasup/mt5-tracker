@@ -620,7 +620,10 @@ function esBreach(x){
 }
 function breachCell(x){
   const on = esBreach(x);
-  const costo = Number((cuentaCfg()[x.account_id] || {}).costo || 0);
+  const cfgx = cuentaCfg()[x.account_id] || {};
+  const costo = Number(cfgx.costo || 0);
+  const retiros = Number(cfgx.retiros || 0);
+  const numRetiros = Number(cfgx.numRetiros || 0);
   return (on ? '<div style="font-weight:800;color:#dc2626;margin-bottom:6px">💥 BREACH</div>' : "") +
     '<button class="btn btn-breach' + (on ? " on" : "") + '" type="button" data-breach="' +
     esc(x.account_id) + '" style="padding:5px 10px;font-size:13px" title="' +
@@ -631,11 +634,24 @@ function breachCell(x){
     '<input type="number" min="0" step="any" value="' + costo + '" data-costo="' +
     esc(x.account_id) + '" style="width:90px;padding:5px 7px;border:1px solid #d1d5db;' +
     'border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px" ' +
-    'title="Lo que pagaste por esta cuenta. Si entra en breach antes del cobro, cuenta como gasto.">';
+    'title="Lo que pagaste por esta cuenta. Si entra en breach antes del cobro, cuenta como gasto.">' +
+    '<div class="small" style="margin-top:6px">Cobrado en retiros $</div>' +
+    '<input type="number" min="0" step="any" value="' + retiros + '" data-retiros="' +
+    esc(x.account_id) + '" style="width:90px;padding:5px 7px;border:1px solid #d1d5db;' +
+    'border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px" ' +
+    'title="Total que ya cobraste en pagos de esta cuenta fondeada. Eso es Ganancias Totales.">' +
+    '<div class="small" style="margin-top:6px">Nº de retiros</div>' +
+    '<input type="number" min="0" step="1" value="' + numRetiros + '" data-numretiros="' +
+    esc(x.account_id) + '" style="width:90px;padding:5px 7px;border:1px solid #d1d5db;' +
+    'border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px">';
 }
 document.getElementById("accounts").addEventListener("change", e => {
   const inp = e.target.closest("input[data-costo]");
   if (inp) guardarCfg(inp.dataset.costo, { costo: Math.max(0, Number(inp.value) || 0) });
+  const inpR = e.target.closest("input[data-retiros]");
+  if (inpR) guardarCfg(inpR.dataset.retiros, { retiros: Math.max(0, Number(inpR.value) || 0) });
+  const inpN = e.target.closest("input[data-numretiros]");
+  if (inpN) guardarCfg(inpN.dataset.numretiros, { numRetiros: Math.max(0, Math.round(Number(inpN.value) || 0)) });
 });
 document.getElementById("accounts").addEventListener("click", e => {
   const b = e.target.closest("button[data-breach]");
@@ -662,7 +678,8 @@ function totals(d){
     const cfg = cuentaCfg();
     const perdidas = acc.filter(a => esBreach(a));
     const vivas = acc.filter(a => !esBreach(a));
-    const ganancias = vivas.reduce((sum,a)=>sum + (Number(a.equity||0) - Number(a.account_size||0)),0);
+    const ganancias = acc.filter(a=>faseDeCuenta(a).fase==="funded")
+      .reduce((sum,a)=>sum + Number((cfg[a.account_id]||{}).retiros||0),0);
     const gastosBreach = perdidas.reduce((sum,a)=>{
       const c = cfg[a.account_id] || {};
       return sum + ((!c.breachFecha || enRango(c.breachFecha)) ? Number(c.costo||0) : 0);
@@ -673,7 +690,7 @@ function totals(d){
       live: vivas.filter(a=>faseDeCuenta(a).fase==="funded").length,
       gastos: (FASE === "todas" ? (m.gastos_totales||0) : 0) + gastosBreach,
       ganancias,
-      retiros:0,
+      retiros: acc.reduce((n,a)=>n + Number((cfg[a.account_id]||{}).numRetiros||0),0),
       mejor: acc.reduce((mx,a)=>Math.max(mx, Number(a.best_day_profit||0)),0),
       peor: acc.reduce((mn,a)=>Math.min(mn, Number(a.worst_day_profit||0)),0),
       promedio: (() => { const dias = acc.reduce((n,a)=>n+Number(a.trading_days||0),0);
@@ -952,11 +969,12 @@ function ajustarBreach(h){
 }
 function drawChart(h0){
   let h = ajustarBreach(h0);
+  const cfg = cuentaCfg();
   const acc = ((DATA && DATA.accounts) || []).filter(a => !a.sample && enFase(a));
-  const sizeTotal = acc.reduce((n,a)=>n+Number(a.account_size||0),0);
-  if (sizeTotal > 0) h = h.map(p => p.equity_mt5 == null ? p :
-    Object.assign({}, p, { ganancias: p.equity_mt5 - sizeTotal,
-                           capital: (p.equity_mt5 - sizeTotal) - (p.gastos||0) }));
+  const cobrado = acc.filter(a=>faseDeCuenta(a).fase==="funded")
+    .reduce((n,a)=>n + Number((cfg[a.account_id]||{}).retiros||0),0);
+  h = h.map(p => Object.assign({}, p, { ganancias: cobrado,
+                                        capital: cobrado - (p.gastos||0) }));
   const c = document.getElementById("chart"), ctx = c.getContext("2d");
   const W=c.width,H=c.height,pad={l:64,r:16,t:16,b:34};
   ctx.clearRect(0,0,W,H);
