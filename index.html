@@ -345,9 +345,12 @@ document.getElementById("clearFilter").onclick = () => {
 function calcEstado(){
   try {
     const g = JSON.parse(localStorage.getItem("tracker-calc-riesgo") || "null");
-    if (g && Array.isArray(g.partes) && g.partes.length === 3) return g;
+    if (g && Array.isArray(g.partes) && g.partes.length === 3) {
+      if (!g.global) g.global = { monto: 1000, pct1: 10, pct2: 5 };
+      return g;
+    }
   } catch(e) {}
-  return { partes: [
+  return { global: { monto: 1000, pct1: 10, pct2: 5 }, partes: [
     { pct: 20, multi: 1, montos: [500, 200, 800] },
     { pct: 20, multi: 1, montos: [] },
     { pct: 20, multi: 1, montos: [] },
@@ -387,9 +390,22 @@ function renderCalc(){
       '<button class="btn" type="button" data-calc-agregar="' + pi + '" style="margin-top:6px">+ Añadir monto</button>' +
       '<div style="margin-top:12px;font-size:16px">Total parte ' + (pi+1) + ': <b>' + fmt(total, "USD") + '</b></div></div>';
   }).join("");
+  const g = est.global || { monto: 1000, pct1: 10, pct2: 5 };
+  const gMonto = Number(g.monto) || 0;
+  const gPct1 = Number(g.pct1) || 0, gPct2 = Number(g.pct2) || 0;
+  const bloqueGlobal =
+    '<div class="card" style="margin-bottom:14px">' +
+    '<div class="label" style="font-size:16px;font-weight:700">Monto global</div>' +
+    '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
+    '<label>Monto <input type="number" min="0" step="any" value="' + gMonto + '" data-calc-global="monto" ' + inp + '></label>' +
+    '<label>Porcentaje 1 <input type="number" min="0" step="any" value="' + gPct1 + '" data-calc-global="pct1" ' + inp + '> %</label>' +
+    '<span>→ <b>' + fmt(gMonto * gPct1 / 100, "USD") + '</b></span>' +
+    '<label>Porcentaje 2 <input type="number" min="0" step="any" value="' + gPct2 + '" data-calc-global="pct2" ' + inp + '> %</label>' +
+    '<span>→ <b>' + fmt(gMonto * gPct2 / 100, "USD") + '</b></span></div></div>';
   document.getElementById("calcRiesgo").innerHTML =
     '<h3 style="margin:0 0 4px">Calculadora de riesgo</h3>' +
     '<div class="small" style="margin-bottom:12px">Escribe un monto y te dice su riesgo según el % de esa parte. Ej.: al 20%, 500 → 100, 200 → 40, 800 → 160.</div>' +
+    bloqueGlobal +
     '<div style="display:flex;gap:14px;flex-wrap:wrap">' + bloques + '</div>' +
     '<div style="margin-top:16px;font-size:20px">Total global: <b>' + fmt(global, "USD") + '</b></div>';
 }
@@ -397,8 +413,13 @@ document.getElementById("calcRiesgo").addEventListener("change", e => {
   const est = calcEstado();
   const pct = e.target.closest("input[data-calc-pct]");
   const multiInp = e.target.closest("input[data-calc-multi]");
+  const globalInp = e.target.closest("input[data-calc-global]");
   const monto = e.target.closest("input[data-calc-monto]");
   if (pct) est.partes[Number(pct.dataset.calcPct)].pct = Math.max(0, Number(pct.value) || 0);
+  else if (globalInp) {
+    if (!est.global) est.global = { monto: 1000, pct1: 10, pct2: 5 };
+    est.global[globalInp.dataset.calcGlobal] = Math.max(0, Number(globalInp.value) || 0);
+  }
   else if (multiInp) est.partes[Number(multiInp.dataset.calcMulti)].multi =
     Number(multiInp.value) > 0 ? Number(multiInp.value) : 1;
   else if (monto) {
@@ -1098,9 +1119,12 @@ function drawChart(h0){
 function calcEstado(){
   try {
     const g = JSON.parse(localStorage.getItem("tracker-calc-riesgo") || "null");
-    if (g && Array.isArray(g.partes) && g.partes.length === 3) return g;
+    if (g && Array.isArray(g.partes) && g.partes.length === 3) {
+      if (!g.global) g.global = { monto: 1000, pct1: 10, pct2: 5 };
+      return g;
+    }
   } catch(e) {}
-  return { partes: [
+  return { global: { monto: 1000, pct1: 10, pct2: 5 }, partes: [
     { pct: 20, multi: 1, montos: [500, 200, 800] },
     { pct: 20, multi: 1, montos: [] },
     { pct: 20, multi: 1, montos: [] },
@@ -1140,9 +1164,22 @@ function renderCalc(){
       '<button class="btn" type="button" data-calc-agregar="' + pi + '" style="margin-top:6px">+ Añadir monto</button>' +
       '<div style="margin-top:12px;font-size:16px">Total parte ' + (pi+1) + ': <b>' + fmt(total, "USD") + '</b></div></div>';
   }).join("");
+  const g = est.global || { monto: 1000, pct1: 10, pct2: 5 };
+  const gMonto = Number(g.monto) || 0;
+  const gPct1 = Number(g.pct1) || 0, gPct2 = Number(g.pct2) || 0;
+  const bloqueGlobal =
+    '<div class="card" style="margin-bottom:14px">' +
+    '<div class="label" style="font-size:16px;font-weight:700">Monto global</div>' +
+    '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
+    '<label>Monto <input type="number" min="0" step="any" value="' + gMonto + '" data-calc-global="monto" ' + inp + '></label>' +
+    '<label>Porcentaje 1 <input type="number" min="0" step="any" value="' + gPct1 + '" data-calc-global="pct1" ' + inp + '> %</label>' +
+    '<span>→ <b>' + fmt(gMonto * gPct1 / 100, "USD") + '</b></span>' +
+    '<label>Porcentaje 2 <input type="number" min="0" step="any" value="' + gPct2 + '" data-calc-global="pct2" ' + inp + '> %</label>' +
+    '<span>→ <b>' + fmt(gMonto * gPct2 / 100, "USD") + '</b></span></div></div>';
   document.getElementById("calcRiesgo").innerHTML =
     '<h3 style="margin:0 0 4px">Calculadora de riesgo</h3>' +
     '<div class="small" style="margin-bottom:12px">Escribe un monto y te dice su riesgo según el % de esa parte. Ej.: al 20%, 500 → 100, 200 → 40, 800 → 160.</div>' +
+    bloqueGlobal +
     '<div style="display:flex;gap:14px;flex-wrap:wrap">' + bloques + '</div>' +
     '<div style="margin-top:16px;font-size:20px">Total global: <b>' + fmt(global, "USD") + '</b></div>';
 }
@@ -1150,8 +1187,13 @@ document.getElementById("calcRiesgo").addEventListener("change", e => {
   const est = calcEstado();
   const pct = e.target.closest("input[data-calc-pct]");
   const multiInp = e.target.closest("input[data-calc-multi]");
+  const globalInp = e.target.closest("input[data-calc-global]");
   const monto = e.target.closest("input[data-calc-monto]");
   if (pct) est.partes[Number(pct.dataset.calcPct)].pct = Math.max(0, Number(pct.value) || 0);
+  else if (globalInp) {
+    if (!est.global) est.global = { monto: 1000, pct1: 10, pct2: 5 };
+    est.global[globalInp.dataset.calcGlobal] = Math.max(0, Number(globalInp.value) || 0);
+  }
   else if (multiInp) est.partes[Number(multiInp.dataset.calcMulti)].multi =
     Number(multiInp.value) > 0 ? Number(multiInp.value) : 1;
   else if (monto) {
