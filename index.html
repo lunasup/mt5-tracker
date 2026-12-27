@@ -258,6 +258,7 @@
     <div class="chips" id="typeChips"></div>
     <div id="accounts"></div>
     <div class="add-panel" id="consPanel"></div>
+    <div id="calcRiesgo" style="margin-top:22px"></div>
   </section>
 </div>
 </div>
@@ -333,7 +334,79 @@ document.getElementById("applyCustom").onclick = () => {
 document.getElementById("clearFilter").onclick = () => {
   document.getElementById("desde").value = "";
   document.getElementById("hasta").value = "";
-  setRange("todo", null, null);
+  
+/* ---------- Calculadora de riesgo por partes ----------
+   Cada parte tiene su % y sus montos: riesgo = monto x % / 100.
+   Ej.: 20% de 500 = 100, de 200 = 40, de 800 = 160. */
+function calcEstado(){
+  try {
+    const g = JSON.parse(localStorage.getItem("tracker-calc-riesgo") || "null");
+    if (g && Array.isArray(g.partes) && g.partes.length === 3) return g;
+  } catch(e) {}
+  return { partes: [
+    { pct: 20, montos: [500, 200, 800] },
+    { pct: 20, montos: [] },
+    { pct: 20, montos: [] },
+  ]};
+}
+function calcGuardar(est){
+  try { localStorage.setItem("tracker-calc-riesgo", JSON.stringify(est)); } catch(e) {}
+}
+function renderCalc(){
+  const est = calcEstado();
+  const inp = 'style="width:110px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;background:transparent;color:inherit;font:inherit"';
+  let global = 0;
+  const bloques = est.partes.map((parte, pi) => {
+    const pct = Number(parte.pct) || 0;
+    let total = 0;
+    const filas = parte.montos.map((m, mi) => {
+      const riesgo = (Number(m) || 0) * pct / 100;
+      total += riesgo;
+      return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
+        '<input type="number" min="0" step="any" value="' + m + '" data-calc-monto="' + pi + ':' + mi + '" ' + inp + '>' +
+        '<span>→ riesgo <b>' + fmt(riesgo, "USD") + '</b></span>' +
+        '<button class="btn" type="button" data-calc-quitar="' + pi + ':' + mi + '" title="Quitar monto">✕</button></div>';
+    }).join("");
+    global += total;
+    return '<div class="card" style="flex:1;min-width:260px">' +
+      '<div class="label" style="font-size:16px;font-weight:700">Parte ' + (pi+1) + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><span>Porcentaje</span>' +
+      '<input type="number" min="0" step="any" value="' + pct + '" data-calc-pct="' + pi + '" ' + inp + '><span>%</span></div>' +
+      filas +
+      '<button class="btn" type="button" data-calc-agregar="' + pi + '" style="margin-top:6px">+ Añadir monto</button>' +
+      '<div style="margin-top:12px;font-size:16px">Total parte ' + (pi+1) + ': <b>' + fmt(total, "USD") + '</b></div></div>';
+  }).join("");
+  document.getElementById("calcRiesgo").innerHTML =
+    '<h3 style="margin:0 0 4px">Calculadora de riesgo</h3>' +
+    '<div class="small" style="margin-bottom:12px">Escribe un monto y te dice su riesgo según el % de esa parte. Ej.: al 20%, 500 → 100, 200 → 40, 800 → 160.</div>' +
+    '<div style="display:flex;gap:14px;flex-wrap:wrap">' + bloques + '</div>' +
+    '<div style="margin-top:16px;font-size:20px">Total global: <b>' + fmt(global, "USD") + '</b></div>';
+}
+document.getElementById("calcRiesgo").addEventListener("change", e => {
+  const est = calcEstado();
+  const pct = e.target.closest("input[data-calc-pct]");
+  const monto = e.target.closest("input[data-calc-monto]");
+  if (pct) est.partes[Number(pct.dataset.calcPct)].pct = Math.max(0, Number(pct.value) || 0);
+  else if (monto) {
+    const [pi, mi] = monto.dataset.calcMonto.split(":").map(Number);
+    est.partes[pi].montos[mi] = Math.max(0, Number(monto.value) || 0);
+  } else return;
+  calcGuardar(est); renderCalc();
+});
+document.getElementById("calcRiesgo").addEventListener("click", e => {
+  const est = calcEstado();
+  const add = e.target.closest("button[data-calc-agregar]");
+  const del = e.target.closest("button[data-calc-quitar]");
+  if (add) est.partes[Number(add.dataset.calcAgregar)].montos.push(0);
+  else if (del) {
+    const [pi, mi] = del.dataset.calcQuitar.split(":").map(Number);
+    est.partes[pi].montos.splice(mi, 1);
+  } else return;
+  calcGuardar(est); renderCalc();
+});
+renderCalc();
+
+setRange("todo", null, null);
   panel.classList.remove("open");
 };
 
@@ -997,6 +1070,78 @@ function drawChart(h0){
   series.forEach(([k,color])=>{ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.5;
     h.forEach((p,i)=>i?ctx.lineTo(X(i),Y(p[k]||0)):ctx.moveTo(X(i),Y(p[k]||0)));ctx.stroke();});
 }
+
+
+/* ---------- Calculadora de riesgo por partes ----------
+   Cada parte tiene su % y sus montos: riesgo = monto x % / 100.
+   Ej.: 20% de 500 = 100, de 200 = 40, de 800 = 160. */
+function calcEstado(){
+  try {
+    const g = JSON.parse(localStorage.getItem("tracker-calc-riesgo") || "null");
+    if (g && Array.isArray(g.partes) && g.partes.length === 3) return g;
+  } catch(e) {}
+  return { partes: [
+    { pct: 20, montos: [500, 200, 800] },
+    { pct: 20, montos: [] },
+    { pct: 20, montos: [] },
+  ]};
+}
+function calcGuardar(est){
+  try { localStorage.setItem("tracker-calc-riesgo", JSON.stringify(est)); } catch(e) {}
+}
+function renderCalc(){
+  const est = calcEstado();
+  const inp = 'style="width:110px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;background:transparent;color:inherit;font:inherit"';
+  let global = 0;
+  const bloques = est.partes.map((parte, pi) => {
+    const pct = Number(parte.pct) || 0;
+    let total = 0;
+    const filas = parte.montos.map((m, mi) => {
+      const riesgo = (Number(m) || 0) * pct / 100;
+      total += riesgo;
+      return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
+        '<input type="number" min="0" step="any" value="' + m + '" data-calc-monto="' + pi + ':' + mi + '" ' + inp + '>' +
+        '<span>→ riesgo <b>' + fmt(riesgo, "USD") + '</b></span>' +
+        '<button class="btn" type="button" data-calc-quitar="' + pi + ':' + mi + '" title="Quitar monto">✕</button></div>';
+    }).join("");
+    global += total;
+    return '<div class="card" style="flex:1;min-width:260px">' +
+      '<div class="label" style="font-size:16px;font-weight:700">Parte ' + (pi+1) + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><span>Porcentaje</span>' +
+      '<input type="number" min="0" step="any" value="' + pct + '" data-calc-pct="' + pi + '" ' + inp + '><span>%</span></div>' +
+      filas +
+      '<button class="btn" type="button" data-calc-agregar="' + pi + '" style="margin-top:6px">+ Añadir monto</button>' +
+      '<div style="margin-top:12px;font-size:16px">Total parte ' + (pi+1) + ': <b>' + fmt(total, "USD") + '</b></div></div>';
+  }).join("");
+  document.getElementById("calcRiesgo").innerHTML =
+    '<h3 style="margin:0 0 4px">Calculadora de riesgo</h3>' +
+    '<div class="small" style="margin-bottom:12px">Escribe un monto y te dice su riesgo según el % de esa parte. Ej.: al 20%, 500 → 100, 200 → 40, 800 → 160.</div>' +
+    '<div style="display:flex;gap:14px;flex-wrap:wrap">' + bloques + '</div>' +
+    '<div style="margin-top:16px;font-size:20px">Total global: <b>' + fmt(global, "USD") + '</b></div>';
+}
+document.getElementById("calcRiesgo").addEventListener("change", e => {
+  const est = calcEstado();
+  const pct = e.target.closest("input[data-calc-pct]");
+  const monto = e.target.closest("input[data-calc-monto]");
+  if (pct) est.partes[Number(pct.dataset.calcPct)].pct = Math.max(0, Number(pct.value) || 0);
+  else if (monto) {
+    const [pi, mi] = monto.dataset.calcMonto.split(":").map(Number);
+    est.partes[pi].montos[mi] = Math.max(0, Number(monto.value) || 0);
+  } else return;
+  calcGuardar(est); renderCalc();
+});
+document.getElementById("calcRiesgo").addEventListener("click", e => {
+  const est = calcEstado();
+  const add = e.target.closest("button[data-calc-agregar]");
+  const del = e.target.closest("button[data-calc-quitar]");
+  if (add) est.partes[Number(add.dataset.calcAgregar)].montos.push(0);
+  else if (del) {
+    const [pi, mi] = del.dataset.calcQuitar.split(":").map(Number);
+    est.partes[pi].montos.splice(mi, 1);
+  } else return;
+  calcGuardar(est); renderCalc();
+});
+renderCalc();
 
 setRange("todo", null, null);
 load(); setInterval(load, REFRESH_MS);
