@@ -139,6 +139,7 @@
       <div><div class="logo-name">TRACKER</div><div class="logo-sub">Crédito a TradeSfera</div></div></div>
     <button class="nav-item active" id="navDashboard" type="button">📊 Dashboard</button>
     <button class="nav-item" id="navCuentas" type="button">💼 Cuentas</button>
+    <button class="nav-item" id="navCalculadora" type="button">🧮 Calculadora</button>
   </aside>
 <div class="wrap">
   <header>
@@ -258,7 +259,10 @@
     <div class="chips" id="typeChips"></div>
     <div id="accounts"></div>
     <div class="add-panel" id="consPanel"></div>
-    <div id="calcRiesgo" style="margin-top:22px"></div>
+  </section>
+
+  <section class="card" id="view-calculadora" hidden>
+    <div id="calcRiesgo"></div>
   </section>
 </div>
 </div>
@@ -494,15 +498,21 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 function showView(v){
   document.getElementById("view-dashboard").hidden = v !== "dashboard";
   document.getElementById("view-cuentas").hidden = v !== "cuentas";
+  document.getElementById("view-calculadora").hidden = v !== "calculadora";
   document.getElementById("navDashboard").classList.toggle("active", v === "dashboard");
   document.getElementById("navCuentas").classList.toggle("active", v === "cuentas");
-  document.getElementById("pageTitle").textContent = v === "cuentas" ? "Cuentas" : "Dashboard";
+  document.getElementById("navCalculadora").classList.toggle("active", v === "calculadora");
+  document.getElementById("pageTitle").textContent =
+    v === "cuentas" ? "Cuentas" : v === "calculadora" ? "Calculadora" : "Dashboard";
   document.getElementById("pageSub").textContent = v === "cuentas"
-    ? "Tus cuentas MT5, su fase y los días sin operar" : "Resumen de tu rendimiento";
+    ? "Tus cuentas MT5, su fase y los días sin operar"
+    : v === "calculadora" ? "Riesgo por partes, cada una con su porcentaje"
+    : "Resumen de tu rendimiento";
   if (v === "dashboard" && DATA) drawChart((DATA.history || []).filter(p => enRango(p.date)));
 }
 document.getElementById("navDashboard").onclick = () => showView("dashboard");
 document.getElementById("navCuentas").onclick = () => showView("cuentas");
+document.getElementById("navCalculadora").onclick = () => showView("calculadora");
 
 /* ---------- Configuracion por cuenta (1 o 2 fases, fase actual) ----------
    Se guarda en este navegador: la pagina es publica y el EA sigue
