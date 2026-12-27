@@ -351,9 +351,9 @@ function calcEstado(){
     }
   } catch(e) {}
   return { global: { monto: 1000, pct1: 10, pct2: 5 }, partes: [
-    { pct: 20, multi: 1, montos: [500, 200, 800] },
-    { pct: 20, multi: 1, montos: [] },
-    { pct: 20, multi: 1, montos: [] },
+    { pct: 20, multi: 1, liquidated: "", montos: [500, 200, 800] },
+    { pct: 20, multi: 1, liquidated: "", montos: [] },
+    { pct: 20, multi: 1, liquidated: "", montos: [] },
   ]};
 }
 function calcGuardar(est){
@@ -366,6 +366,7 @@ function renderCalc(){
   const bloques = est.partes.map((parte, pi) => {
     const pct = Number(parte.pct) || 0;
     const multi = Number(parte.multi) > 0 ? Number(parte.multi) : 1;
+    const liq = Number(parte.liquidated) > 0 ? Number(parte.liquidated) : 0;
     let total = 0;
     const filas = parte.montos.map((m, mi) => {
       const riesgoBase = (Number(m) || 0) * pct / 100;
@@ -374,7 +375,11 @@ function renderCalc(){
       return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
         '<input type="number" min="0" step="any" value="' + m + '" data-calc-monto="' + pi + ':' + mi + '" ' + inp + '>' +
         '<span>→ riesgo <b>' + fmt(riesgo, "USD") + '</b>' +
-        (multi !== 1 ? ' <span class="small">(' + fmt(riesgoBase, "USD") + ' ÷ ' + multi + ')</span>' : '') + '</span>' +
+        (multi !== 1 ? ' <span class="small">(' + fmt(riesgoBase, "USD") + ' ÷ ' + multi + ')</span>' : '') +
+        '<div class="small">inicial ' + fmt(riesgoBase, "USD") + '</div>' +
+        '<div class="small">' + (liq > 0
+          ? fmt(riesgoBase, "USD") + ' ÷ ' + liq + ' = <b>' + fmt(riesgoBase / liq, "USD") + '</b>'
+          : 'liquidated: —') + '</div></span>' +
         '<button class="btn" type="button" data-calc-quitar="' + pi + ':' + mi + '" title="Quitar monto">✕</button></div>';
     }).join("");
     global += total;
@@ -386,6 +391,9 @@ function renderCalc(){
       '<input type="number" min="0" step="any" value="' + multi + '" data-calc-multi="' + pi + '" ' + inp +
       ' title="Divide el riesgo entre este número. Ej.: riesgo 160 con Multi % 4 = 40. En 1 no cambia nada.">' +
       '<span class="small">divide el riesgo</span></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><span>liquidated</span>' +
+      '<input type="number" min="0" step="any" value="' + (parte.liquidated ?? "") + '" data-calc-liquidated="' + pi + '" ' + inp +
+      ' title="Divide el riesgo inicial entre este número y muestra el resultado al lado de cada riesgo. Ej.: inicial 160 con liquidated 10 = 16."></div>' +
       filas +
       '<button class="btn" type="button" data-calc-agregar="' + pi + '" style="margin-top:6px">+ Añadir monto</button>' +
       '<div style="margin-top:12px;font-size:16px">Total parte ' + (pi+1) + ': <b>' + fmt(total, "USD") + '</b></div></div>';
@@ -414,8 +422,11 @@ document.getElementById("calcRiesgo").addEventListener("change", e => {
   const pct = e.target.closest("input[data-calc-pct]");
   const multiInp = e.target.closest("input[data-calc-multi]");
   const globalInp = e.target.closest("input[data-calc-global]");
+  const liqInp = e.target.closest("input[data-calc-liquidated]");
   const monto = e.target.closest("input[data-calc-monto]");
   if (pct) est.partes[Number(pct.dataset.calcPct)].pct = Math.max(0, Number(pct.value) || 0);
+  else if (liqInp) est.partes[Number(liqInp.dataset.calcLiquidated)].liquidated =
+    Number(liqInp.value) > 0 ? Number(liqInp.value) : "";
   else if (globalInp) {
     if (!est.global) est.global = { monto: 1000, pct1: 10, pct2: 5 };
     est.global[globalInp.dataset.calcGlobal] = Math.max(0, Number(globalInp.value) || 0);
@@ -1125,9 +1136,9 @@ function calcEstado(){
     }
   } catch(e) {}
   return { global: { monto: 1000, pct1: 10, pct2: 5 }, partes: [
-    { pct: 20, multi: 1, montos: [500, 200, 800] },
-    { pct: 20, multi: 1, montos: [] },
-    { pct: 20, multi: 1, montos: [] },
+    { pct: 20, multi: 1, liquidated: "", montos: [500, 200, 800] },
+    { pct: 20, multi: 1, liquidated: "", montos: [] },
+    { pct: 20, multi: 1, liquidated: "", montos: [] },
   ]};
 }
 function calcGuardar(est){
@@ -1140,6 +1151,7 @@ function renderCalc(){
   const bloques = est.partes.map((parte, pi) => {
     const pct = Number(parte.pct) || 0;
     const multi = Number(parte.multi) > 0 ? Number(parte.multi) : 1;
+    const liq = Number(parte.liquidated) > 0 ? Number(parte.liquidated) : 0;
     let total = 0;
     const filas = parte.montos.map((m, mi) => {
       const riesgoBase = (Number(m) || 0) * pct / 100;
@@ -1148,7 +1160,11 @@ function renderCalc(){
       return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
         '<input type="number" min="0" step="any" value="' + m + '" data-calc-monto="' + pi + ':' + mi + '" ' + inp + '>' +
         '<span>→ riesgo <b>' + fmt(riesgo, "USD") + '</b>' +
-        (multi !== 1 ? ' <span class="small">(' + fmt(riesgoBase, "USD") + ' ÷ ' + multi + ')</span>' : '') + '</span>' +
+        (multi !== 1 ? ' <span class="small">(' + fmt(riesgoBase, "USD") + ' ÷ ' + multi + ')</span>' : '') +
+        '<div class="small">inicial ' + fmt(riesgoBase, "USD") + '</div>' +
+        '<div class="small">' + (liq > 0
+          ? fmt(riesgoBase, "USD") + ' ÷ ' + liq + ' = <b>' + fmt(riesgoBase / liq, "USD") + '</b>'
+          : 'liquidated: —') + '</div></span>' +
         '<button class="btn" type="button" data-calc-quitar="' + pi + ':' + mi + '" title="Quitar monto">✕</button></div>';
     }).join("");
     global += total;
@@ -1160,6 +1176,9 @@ function renderCalc(){
       '<input type="number" min="0" step="any" value="' + multi + '" data-calc-multi="' + pi + '" ' + inp +
       ' title="Divide el riesgo entre este número. Ej.: riesgo 160 con Multi % 4 = 40. En 1 no cambia nada.">' +
       '<span class="small">divide el riesgo</span></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><span>liquidated</span>' +
+      '<input type="number" min="0" step="any" value="' + (parte.liquidated ?? "") + '" data-calc-liquidated="' + pi + '" ' + inp +
+      ' title="Divide el riesgo inicial entre este número y muestra el resultado al lado de cada riesgo. Ej.: inicial 160 con liquidated 10 = 16."></div>' +
       filas +
       '<button class="btn" type="button" data-calc-agregar="' + pi + '" style="margin-top:6px">+ Añadir monto</button>' +
       '<div style="margin-top:12px;font-size:16px">Total parte ' + (pi+1) + ': <b>' + fmt(total, "USD") + '</b></div></div>';
@@ -1188,8 +1207,11 @@ document.getElementById("calcRiesgo").addEventListener("change", e => {
   const pct = e.target.closest("input[data-calc-pct]");
   const multiInp = e.target.closest("input[data-calc-multi]");
   const globalInp = e.target.closest("input[data-calc-global]");
+  const liqInp = e.target.closest("input[data-calc-liquidated]");
   const monto = e.target.closest("input[data-calc-monto]");
   if (pct) est.partes[Number(pct.dataset.calcPct)].pct = Math.max(0, Number(pct.value) || 0);
+  else if (liqInp) est.partes[Number(liqInp.dataset.calcLiquidated)].liquidated =
+    Number(liqInp.value) > 0 ? Number(liqInp.value) : "";
   else if (globalInp) {
     if (!est.global) est.global = { monto: 1000, pct1: 10, pct2: 5 };
     est.global[globalInp.dataset.calcGlobal] = Math.max(0, Number(globalInp.value) || 0);
